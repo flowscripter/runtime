@@ -1,10 +1,10 @@
 # runtime
 
-[![version](https://img.shields.io/github/v/release/flowscripter/runtime?sort=semver)](https://github.com/flowscripter/runtime/releases)
-[![build](https://img.shields.io/github/actions/workflow/status/flowscripter/runtime/release-bun-library.yml)](https://github.com/flowscripter/runtime/actions/workflows/release-bun-library.yml)
-[![coverage](https://codecov.io/gh/flowscripter/runtime/graph/badge.svg?token=uWK0oWsBjr)](https://codecov.io/gh/flowscripter/runtime)
-[![docs](https://img.shields.io/badge/docs-API-blue)](https://flowscripter.github.io/runtime/index.html)
-[![license: MIT](https://img.shields.io/github/license/flowscripter/runtime)](https://github.com/flowscripter/runtime/blob/main/LICENSE)
+[![version](https://raw.githubusercontent.com/flowscripter/runtime/badges/version.svg)](https://github.com/flowscripter/runtime/releases)
+[![build](https://github.com/flowscripter/runtime/actions/workflows/release-bun-library.yml/badge.svg?branch=main)](https://github.com/flowscripter/runtime/actions/workflows/release-bun-library.yml)
+[![coverage](https://raw.githubusercontent.com/flowscripter/runtime/badges/coverage.svg)](https://github.com/flowscripter/runtime/actions/workflows/release-bun-library.yml?query=branch%3Amain)
+[![docs](https://raw.githubusercontent.com/flowscripter/runtime/badges/docs.svg)](https://flowscripter.github.io/runtime/index.html)
+[![license](https://raw.githubusercontent.com/flowscripter/runtime/badges/license.svg)](https://github.com/flowscripter/runtime/blob/main/LICENSE)
 
 > Flowscripter runtime library
 
