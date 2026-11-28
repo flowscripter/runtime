@@ -5,7 +5,12 @@ import type {
   FlowscripterComponent,
   Registry,
 } from "@flowscripter/plugin-api";
-import { assertHandle } from "./session.ts";
+
+export function assertHandle(handle: unknown): asserts handle is string {
+  if (typeof handle !== "string" || handle.length === 0) {
+    throw new TypeError("Handle must be a non-empty string");
+  }
+}
 
 export type ComponentKind = "datastore" | "dataModel";
 

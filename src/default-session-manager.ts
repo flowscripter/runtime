@@ -1,19 +1,10 @@
 import type { Session, SessionManager } from "@flowscripter/plugin-api";
-import { createDataCollection } from "./data.ts";
+import { createSession } from "./default-session.ts";
+import { assertHandle } from "./registry.ts";
 
 export interface InternalSessionManager extends SessionManager {
   /** Adopts an existing session under a handle. */
   adopt(handle: string, session: Session): void;
-}
-
-export function assertHandle(handle: unknown): asserts handle is string {
-  if (typeof handle !== "string" || handle.length === 0) {
-    throw new TypeError("Handle must be a non-empty string");
-  }
-}
-
-export function createSession(): Session {
-  return { inputs: createDataCollection(), results: createDataCollection() };
 }
 
 export function createSessionManager(): InternalSessionManager {

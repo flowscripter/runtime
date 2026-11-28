@@ -14,7 +14,8 @@ import { deepEqual, resolveConfig } from "./config.ts";
 import { createMemoryDatastore } from "./data.ts";
 import { createComponentRegistry } from "./registry.ts";
 import type { ComponentKind } from "./registry.ts";
-import { createSession, createSessionManager } from "./session.ts";
+import { createSessionManager } from "./default-session-manager.ts";
+import { createSession } from "./default-session.ts";
 import type { RuntimeConfig } from "./config.ts";
 
 export type ConfigChangeListener = (

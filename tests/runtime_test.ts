@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { Logger, Output, RuntimeContext } from "@flowscripter/plugin-api";
 import { createRuntime } from "../index.ts";
-import { createSession } from "../src/session.ts";
+import { createSession } from "../src/default-session.ts";
 
 function makeLogger() {
   return {

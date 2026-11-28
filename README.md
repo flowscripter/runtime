@@ -74,6 +74,98 @@ Generate HTML API Documentation:
 - `registerComponent(handle, component, kind)` (`kind` is `datastore` or `dataModel`) and `unregisterComponent(handle)` feed the registry. Handles must be non-empty and unique; duplicates throw.
 - `dispose()` returns a promise. Registered components are disposed in reverse registration order, errors from `dispose()` are logged and do not stop the others, then logging and output are silenced.
 
+### Class Diagram
+
+A `Runtime` owns one `RuntimeContext`. The context's registry and datastore manager are views over the runtime's component registry, which starts with the in-memory datastore `memory`. The session manager starts with the session `default`, whose inputs and results are in-memory data collections. Interfaces come from `@flowscripter/plugin-api`; `MemoryDatastore`, `InternalSessionManager` and `ComponentRegistry` are internal to this module.
+
+```mermaid
+classDiagram
+    class Runtime {
+        +logger: Logger
+        +output: Output
+        +context: RuntimeContext
+        +registerComponent(handle, component, kind)
+        +unregisterComponent(handle) Promise~boolean~
+        +updateConfig(config)
+        +dispose() Promise~void~
+    }
+    class RuntimeContext {
+        +registry: Registry
+        +datastoreManager: DatastoreManager
+        +sessionManager: SessionManager
+        +session: Session
+    }
+    class ComponentRegistry {
+        +registry: Registry
+        +datastoreManager: DatastoreManager
+        +register(handle, component, kind)
+        +unregister(handle)
+        +drain()
+    }
+    class Registry {
+        <<interface>>
+        +getAllDatastores()
+        +getAllDataModels()
+    }
+    class DatastoreManager {
+        <<interface>>
+        +getAll()
+    }
+    class SessionManager {
+        <<interface>>
+        +getAll()
+        +create(handle) Promise~Session~
+        +remove(handle) Promise~boolean~
+    }
+    class InternalSessionManager {
+        +adopt(handle, session)
+    }
+    class Session {
+        <<interface>>
+        +inputs: DataCollection
+        +results: DataCollection
+    }
+    class DataCollection {
+        <<interface>>
+        +getAll()
+        +add(entry) Promise~void~
+        +remove(entry) Promise~boolean~
+    }
+    class FlowscripterComponent {
+        <<interface>>
+        +config
+        +dispose()
+    }
+    class Datastore {
+        <<interface>>
+        +getAllDataEntries()
+    }
+    class DataModel {
+        <<interface>>
+    }
+    class MemoryDatastore {
+        +add(entry)
+        +remove(entry) boolean
+    }
+
+    Runtime *-- RuntimeContext
+    Runtime *-- ComponentRegistry
+    RuntimeContext --> Registry
+    RuntimeContext --> DatastoreManager
+    RuntimeContext --> SessionManager
+    RuntimeContext --> Session : default
+    ComponentRegistry --> Registry
+    ComponentRegistry --> DatastoreManager
+    ComponentRegistry o-- FlowscripterComponent
+    SessionManager <|-- InternalSessionManager
+    InternalSessionManager o-- Session
+    Session *-- DataCollection : inputs, results
+    FlowscripterComponent <|-- Datastore
+    FlowscripterComponent <|-- DataModel
+    Datastore <|-- MemoryDatastore
+    ComponentRegistry --> MemoryDatastore : memory
+```
+
 ### API
 
 Link to auto-generated API docs:
