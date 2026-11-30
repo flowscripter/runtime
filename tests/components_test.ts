@@ -1,12 +1,13 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { DataEntry, FlowscripterComponent } from "@flowscripter/plugin-api";
 import {
-  createDataCollection,
   createMemoryDatastore,
+  createMemorySession,
   createRuntime,
   DEFAULT_SESSION_HANDLE,
   MEMORY_DATASTORE_HANDLE,
 } from "../index.ts";
+import { createSessionManager } from "../src/default-session-manager.ts";
 
 const entry = (): DataEntry => ({ model: { config: undefined } });
 
@@ -25,31 +26,35 @@ function makeLogger() {
   };
 }
 
-describe("DataCollection", () => {
+describe("memory session", () => {
   test("add is idempotent, remove reports presence, order is insertion order", async () => {
-    const collection = createDataCollection();
+    const session = createMemorySession();
     const a = entry();
     const b = entry();
-    await collection.add(a);
-    await collection.add(b);
-    await collection.add(a);
-    expect(await collect(collection.getAll())).toEqual([a, b]);
-    expect(await collection.remove(a)).toBe(true);
-    expect(await collection.remove(a)).toBe(false);
-    expect(await collect(collection.getAll())).toEqual([b]);
+    session.add(a);
+    session.add(b);
+    session.add(a);
+    expect(await collect(session.getAllDataEntries())).toEqual([a, b]);
+    expect(session.remove(a)).toBe(true);
+    expect(session.remove(a)).toBe(false);
+    expect(await collect(session.getAllDataEntries())).toEqual([b]);
   });
 
   test("iteration uses a snapshot taken when iteration starts", async () => {
-    const collection = createDataCollection();
-    await collection.add(entry());
+    const session = createMemorySession();
+    session.add(entry());
     const seen: DataEntry[] = [];
-    for await (const item of collection.getAll()) {
+    for await (const item of session.getAllDataEntries()) {
       seen.push(item);
-      await collection.add(entry());
-      await collection.remove(item);
+      session.add(entry());
+      session.remove(item);
     }
     expect(seen).toHaveLength(1);
-    expect(await collect(collection.getAll())).toHaveLength(1);
+    expect(await collect(session.getAllDataEntries())).toHaveLength(1);
+  });
+
+  test("has no graph by default", () => {
+    expect(createMemorySession().graph).toBeUndefined();
   });
 });
 
@@ -91,25 +96,26 @@ describe("SessionManager", () => {
     expect(Array.from(registry.getAllDataModels())).toEqual([]);
   });
 
-  test("create, duplicate rejection, remove, snapshot", async () => {
+  test("public session manager exposes only getAll", () => {
     const { sessionManager } = createRuntime().context;
-    const snapshot = Array.from(sessionManager.getAll());
-    const s = await sessionManager.create("a");
-    expect(Array.from(sessionManager.getAll())).toHaveLength(2);
-    expect(snapshot).toHaveLength(1);
-    await expect(sessionManager.create("a")).rejects.toThrow(/already exists/);
-    await expect(sessionManager.create("")).rejects.toThrow(TypeError);
-    await s.inputs.add(entry());
-    expect(await collect((await sessionManager.create("b")).inputs.getAll())).toEqual([]);
-    expect(await sessionManager.remove("a")).toBe(true);
-    expect(await sessionManager.remove("a")).toBe(false);
+    expect("create" in sessionManager).toBe(false);
+    expect("remove" in sessionManager).toBe(false);
   });
 
-  test("getAll returns a snapshot", async () => {
-    const { sessionManager } = createRuntime().context;
-    const before = sessionManager.getAll();
-    await sessionManager.create("x");
-    expect(Array.from(before)).toHaveLength(1);
+  test("adopt rejects duplicate and empty handles", () => {
+    const manager = createSessionManager();
+    manager.adopt("a", createMemorySession());
+    expect(() => manager.adopt("a", createMemorySession())).toThrow(/already exists/);
+    expect(() => manager.adopt("", createMemorySession())).toThrow(TypeError);
+    expect(Array.from(manager.getAll()).map(([h]) => h)).toEqual(["a"]);
+  });
+
+  test("getAll returns a snapshot", () => {
+    const manager = createSessionManager();
+    const before = manager.getAll();
+    manager.adopt("x", createMemorySession());
+    expect(Array.from(before)).toHaveLength(0);
+    expect(Array.from(manager.getAll())).toHaveLength(1);
   });
 });
 
@@ -234,14 +240,14 @@ describe("dispose with components", () => {
 
 describe("isolation of components", () => {
   test("two runtimes do not share registry, sessions or datastores", async () => {
-    const a = createRuntime();
+    const session = createMemorySession();
+    const a = createRuntime({ session });
     const b = createRuntime();
     a.registerComponent("x", { config: 1 }, "dataModel");
-    await a.context.sessionManager.create("only-a");
-    await a.context.session.inputs.add(entry());
+    session.add(entry());
     expect(Array.from(b.context.registry.getAllDataModels())).toEqual([]);
     expect(Array.from(b.context.sessionManager.getAll())).toHaveLength(1);
-    expect(await collect(b.context.session.inputs.getAll())).toEqual([]);
+    expect(await collect(b.context.session.getAllDataEntries())).toEqual([]);
     expect(b.context.session).not.toBe(a.context.session);
     b.registerComponent("x", { config: 1 }, "dataModel");
   });

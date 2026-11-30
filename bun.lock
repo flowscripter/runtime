@@ -5,7 +5,7 @@
     "": {
       "name": "@flowscripter/runtime",
       "devDependencies": {
-        "@flowscripter/plugin-api": "^2.0.11",
+        "@flowscripter/plugin-api": "^2.1.0",
         "@types/bun": "^1.4.5",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
@@ -21,7 +21,7 @@
 
     "@flowscripter/dynamic-plugin-framework": ["@flowscripter/dynamic-plugin-framework@2.3.10", "", { "dependencies": { "semver": "^7.8.6" }, "peerDependencies": { "typescript": "^7.0.2" } }, "sha512-mLHVWuuIAQo7bkJ7zVKQ5348u8YwT89MWJUKrXHyCJ/Ua8O9SYo4GBEH2LmABq+4L9B+Da4IhbvTK/frhlkbgw=="],
 
-    "@flowscripter/plugin-api": ["@flowscripter/plugin-api@2.0.11", "", { "dependencies": { "@flowscripter/dynamic-cli-framework-api": "^5.1.11", "@flowscripter/dynamic-plugin-framework": "^2.3.8" }, "peerDependencies": { "typescript": "^7.0.2" } }, "sha512-/17e/Pm7alQRMbfeWDxcdwHGeBPMZdr/iH0tBXtbzanA5ymUcg0OhF1Hl4kD6cTvCsid/NNxqMtsTDQwBuO5zw=="],
+    "@flowscripter/plugin-api": ["@flowscripter/plugin-api@2.1.0", "", { "dependencies": { "@flowscripter/dynamic-cli-framework-api": "^5.1.13", "@flowscripter/dynamic-plugin-framework": "^2.3.10" }, "peerDependencies": { "typescript": "^7.0.2" } }, "sha512-209ZG1+uCsw3VOT64kGCAsTK08xuiccQqO85r7QGXuvQV7pFK37Kw+nLGhoviJ+VaEi9k39x0iMLTqt/V8ChUg=="],
 
     "@oxfmt/binding-android-arm-eabi": ["@oxfmt/binding-android-arm-eabi@0.80.0", "", { "os": "android", "cpu": "arm" }, "sha512-IKgbKL684l/0zb1yAIr7YkqmUsZmO6O02ELkb+78SLFsDJAJxCtPtLypHGUGNpeOrsdIHXIZMxYGo/9QYSHuhg=="],
 
