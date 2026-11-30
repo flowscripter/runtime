@@ -70,7 +70,28 @@ describe("logging", () => {
     expect(lazy).not.toHaveBeenCalled();
     runtime.updateConfig({ logLevel: "debug" });
     runtime.logger.debug(lazy);
-    expect(logger.debug).toHaveBeenCalledWith(lazy, undefined);
+    expect(logger.debug.mock.calls[0]).toStrictEqual([lazy]);
+  });
+
+  test("omitted optional arguments are not forwarded to the host logger", () => {
+    const logger = makeLogger();
+    const runtime = createRuntime({ logger, config: { logLevel: "debug" } });
+    runtime.logger.debug("d");
+    runtime.logger.info("i");
+    runtime.logger.warn("w", undefined);
+    runtime.logger.error("e");
+    expect(logger.debug.mock.calls[0]).toStrictEqual(["d"]);
+    expect(logger.info.mock.calls[0]).toStrictEqual(["i"]);
+    expect(logger.warn.mock.calls[0]).toStrictEqual(["w"]);
+    expect(logger.error.mock.calls[0]).toStrictEqual(["e"]);
+  });
+
+  test("error keeps an undefined fields argument when a cause follows", () => {
+    const logger = makeLogger();
+    const runtime = createRuntime({ logger });
+    const cause = new Error("boom");
+    runtime.logger.error("e", undefined, cause);
+    expect(logger.error.mock.calls[0]).toStrictEqual(["e", undefined, cause]);
   });
 
   test("level change via updateConfig applies to later calls", () => {
