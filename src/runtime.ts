@@ -15,7 +15,7 @@ import { createMemoryDatastore } from "./data.ts";
 import { createComponentRegistry } from "./registry.ts";
 import type { ComponentKind } from "./registry.ts";
 import { createSessionManager } from "./default-session-manager.ts";
-import { createSession } from "./default-session.ts";
+import { createMemorySession } from "./default-session.ts";
 import type { RuntimeConfig } from "./config.ts";
 
 export type ConfigChangeListener = (
@@ -176,7 +176,7 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
   const components = createComponentRegistry();
   const sessionManager = createSessionManager();
   components.register(MEMORY_DATASTORE_HANDLE, createMemoryDatastore(), "datastore");
-  const session = options.session ?? createSession();
+  const session = options.session ?? createMemorySession();
   sessionManager.adopt(DEFAULT_SESSION_HANDLE, session);
 
   const runtime: Runtime = {

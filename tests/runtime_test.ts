@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { Logger, Output, RuntimeContext } from "@flowscripter/plugin-api";
 import { createRuntime } from "../index.ts";
-import { createSession } from "../src/default-session.ts";
+import { createMemorySession } from "../src/default-session.ts";
 
 function makeLogger() {
   return {
@@ -344,7 +344,7 @@ describe("context", () => {
   });
 
   test("adopts a supplied session as the default session", () => {
-    const session = createSession();
+    const session = createMemorySession();
     const runtime = createRuntime({ session });
     expect(runtime.context.session).toBe(session);
     expect(Array.from(runtime.context.sessionManager.getAll())).toEqual([["default", session]]);

@@ -70,13 +70,14 @@ Generate HTML API Documentation:
 - Unknown top-level config keys are ignored with a single warning.
 - Failures in host supplied loggers, outputs, callbacks and listeners never propagate to the caller.
 - `runtime.context` is the `RuntimeContext` passed to components. Each runtime owns in-memory defaults for the registry, datastore manager, session manager and session; nothing is shared between runtimes.
-- The built-in in-memory datastore has the handle `memory` and the session has the handle `default`. A `session` option is adopted as the `default` session.
+- The built-in in-memory datastore has the handle `memory` and the session has the handle `default`. A `session` option is adopted as the `default` session. `createMemorySession()` returns an in-memory `Session` whose entries the host adds and removes with `add(entry)` and `remove(entry)`.
+- The context's `SessionManager` only lists sessions; sessions are not created or removed through it.
 - `registerComponent(handle, component, kind)` (`kind` is `datastore` or `dataModel`) and `unregisterComponent(handle)` feed the registry. Handles must be non-empty and unique; duplicates throw.
 - `dispose()` returns a promise. Registered components are disposed in reverse registration order, errors from `dispose()` are logged and do not stop the others, then logging and output are silenced.
 
 ### Class Diagram
 
-A `Runtime` owns one `RuntimeContext`. The context's registry and datastore manager are views over the runtime's component registry, which starts with the in-memory datastore `memory`. The session manager starts with the session `default`, whose inputs and results are in-memory data collections. Interfaces come from `@flowscripter/plugin-api`; `MemoryDatastore`, `InternalSessionManager` and `ComponentRegistry` are internal to this module.
+A `Runtime` owns one `RuntimeContext`. The context's registry and datastore manager are views over the runtime's component registry, which starts with the in-memory datastore `memory`. The session manager starts with the session `default`, an in-memory session unless the host supplies one. Interfaces come from `@flowscripter/plugin-api`; `MemoryDatastore` and `MemorySession` are exported, `InternalSessionManager` and `ComponentRegistry` are internal to this module.
 
 ```mermaid
 classDiagram
@@ -114,22 +115,18 @@ classDiagram
     class SessionManager {
         <<interface>>
         +getAll()
-        +create(handle) Promise~Session~
-        +remove(handle) Promise~boolean~
     }
     class InternalSessionManager {
         +adopt(handle, session)
     }
     class Session {
         <<interface>>
-        +inputs: DataCollection
-        +results: DataCollection
+        +graph: Graph
+        +getAllDataEntries()
     }
-    class DataCollection {
-        <<interface>>
-        +getAll()
-        +add(entry) Promise~void~
-        +remove(entry) Promise~boolean~
+    class MemorySession {
+        +add(entry)
+        +remove(entry) boolean
     }
     class FlowscripterComponent {
         <<interface>>
@@ -159,7 +156,7 @@ classDiagram
     ComponentRegistry o-- FlowscripterComponent
     SessionManager <|-- InternalSessionManager
     InternalSessionManager o-- Session
-    Session *-- DataCollection : inputs, results
+    Session <|-- MemorySession
     FlowscripterComponent <|-- Datastore
     FlowscripterComponent <|-- DataModel
     Datastore <|-- MemoryDatastore
