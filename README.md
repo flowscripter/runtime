@@ -8,7 +8,7 @@
 
 > Flowscripter runtime library
 
-> Work in progress.
+Work in progress.
 
 ## Bun Module Usage
 
