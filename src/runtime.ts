@@ -1,6 +1,5 @@
 import type {
   FlowscripterComponent,
-  LogFields,
   Logger,
   LogLevel,
   MetricEvent,
@@ -104,6 +103,13 @@ function disposeComponent(
   }
 }
 
+// Omitted optional arguments are not forwarded, so variadic host loggers such as `console` do not print "undefined".
+function withoutTrailingUndefined<T extends unknown[]>(args: T): T {
+  let end = args.length;
+  while (end > 1 && args[end - 1] === undefined) end--;
+  return args.slice(0, end) as T;
+}
+
 export function createRuntime(options: RuntimeOptions = {}): Runtime {
   const hostLogger = options.logger;
   const hostOutput = options.output;
@@ -121,17 +127,17 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
     LEVEL_RANK[level] >= LEVEL_RANK[config.logLevel ?? DEFAULT_LOG_LEVEL];
 
   const logger: Logger = {
-    debug(message: string | (() => string), fields?: LogFields) {
-      if (enabled("debug")) attempt(() => hostLogger!.debug(message, fields));
+    debug(...args: Parameters<Logger["debug"]>) {
+      if (enabled("debug")) attempt(() => hostLogger!.debug(...withoutTrailingUndefined(args)));
     },
-    info(message: string, fields?: LogFields) {
-      if (enabled("info")) attempt(() => hostLogger!.info(message, fields));
+    info(...args: Parameters<Logger["info"]>) {
+      if (enabled("info")) attempt(() => hostLogger!.info(...withoutTrailingUndefined(args)));
     },
-    warn(message: string, fields?: LogFields) {
-      if (enabled("warn")) attempt(() => hostLogger!.warn(message, fields));
+    warn(...args: Parameters<Logger["warn"]>) {
+      if (enabled("warn")) attempt(() => hostLogger!.warn(...withoutTrailingUndefined(args)));
     },
-    error(message: string, fields?: LogFields, cause?: unknown) {
-      if (enabled("error")) attempt(() => hostLogger!.error(message, fields, cause));
+    error(...args: Parameters<Logger["error"]>) {
+      if (enabled("error")) attempt(() => hostLogger!.error(...withoutTrailingUndefined(args)));
     },
   };
 
