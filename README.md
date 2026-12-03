@@ -170,6 +170,11 @@ Link to auto-generated API docs:
 
 [API Documentation](https://flowscripter.github.io/runtime/index.html)
 
+## Design Records
+
+- [Architecture decision records](design/adr/) for decisions specific to this repo
+- [Change specs and plans](design/changes/) from the agentic development workflow
+
 ## License
 
 MIT © Flowscripter
