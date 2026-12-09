@@ -62,7 +62,7 @@ Generate HTML API Documentation:
 
 ### Overview
 
-`createRuntime(options)` returns an independent runtime instance with no module-level state and no platform-specific imports, so it runs under Bun and in browsers. The host supplies an already parsed config object and the `Logger`, `Output`, progress and metric sinks defined in `@flowscripter/plugin-api`.
+`createRuntime(options)` returns an independent runtime instance with no module-level state and no platform-specific imports, so it runs under Bun and in browsers. The [browser WASM spike](spikes/browser-wasm/) checks this in Chromium and Firefox with a component whose state lives in WASM. The host supplies an already parsed config object and the `Logger`, `Output`, progress and metric sinks defined in `@flowscripter/plugin-api`.
 
 - Log level comes from `config.logLevel` (`debug`, `info`, `warn`, `error`, `silent`; default `info`) and is applied by the runtime before the host logger is called.
 - The runtime forwards only the arguments a caller passed to the host logger: omitted trailing `fields` and `cause` are not passed as `undefined`, so a variadic logger such as `console` prints just the message.
@@ -174,6 +174,7 @@ Link to auto-generated API docs:
 
 - [Architecture decision records](design/adr/) for decisions specific to this repo
 - [Change specs and plans](design/changes/) from the agentic development workflow
+- [Browser WASM spike](spikes/browser-wasm/): the runtime running in browsers with a WASM-backed component, with findings
 
 ## License
 
