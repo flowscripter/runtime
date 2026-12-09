@@ -1,0 +1,4 @@
+crate/target
+pkg
+dist
+node_modules

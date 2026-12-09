@@ -1,0 +1,12 @@
+{
+  "name": "runtime-browser-wasm-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:wasm": "wasm-pack build crate --target web --release --no-pack --out-dir ../pkg && rm pkg/.gitignore pkg/*_bg.wasm.d.ts",
+    "verify": "bun run build:wasm && bun verify.ts"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
