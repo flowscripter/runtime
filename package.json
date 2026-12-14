@@ -38,7 +38,7 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@flowscripter/plugin-api": "^2.1.3",
+    "@flowscripter/plugin-api": "^2.1.4",
     "@types/bun": "^1.4.5",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0"
