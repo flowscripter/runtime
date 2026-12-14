@@ -5,7 +5,7 @@
     "": {
       "name": "@flowscripter/runtime",
       "devDependencies": {
-        "@flowscripter/plugin-api": "^2.1.3",
+        "@flowscripter/plugin-api": "^2.1.4",
         "@types/bun": "^1.4.5",
         "oxfmt": "0.82.0",
         "oxlint": "1.97.0",
@@ -17,11 +17,11 @@
     },
   },
   "packages": {
-    "@flowscripter/dynamic-cli-framework-api": ["@flowscripter/dynamic-cli-framework-api@5.2.0", "", { "peerDependencies": { "typescript": "^7.0.2" } }, "sha512-nKPnaVrwB0Z2vtSEJd7AVrOpotCdIWQy3To9nULdD3BrWm/uGST5pKtBR+u38ecvZ4w4eXsx03c/OpIcEc/5CA=="],
+    "@flowscripter/dynamic-cli-framework-api": ["@flowscripter/dynamic-cli-framework-api@5.2.1", "", { "peerDependencies": { "typescript": "^7.0.2" } }, "sha512-6sxgufMBFdOIL6scD9mon6j3HvFU7L+ylfRJQ2qMrlhSMoxWwF97z3cQjRINBUEG+L3Qr/FmurUU7UKkQFJE6A=="],
 
-    "@flowscripter/dynamic-plugin-framework": ["@flowscripter/dynamic-plugin-framework@2.3.12", "", { "dependencies": { "semver": "^7.8.6" }, "peerDependencies": { "typescript": "^7.0.2" } }, "sha512-roWRp3jjl+/ZjtB40Y468I/yDu1iV72mU1OUFLh9Aa4UqwKANsLmAbvrw+sXsq8cF3PiirhQ1tOa8rt9eG61pg=="],
+    "@flowscripter/dynamic-plugin-framework": ["@flowscripter/dynamic-plugin-framework@2.3.13", "", { "dependencies": { "semver": "^7.8.6" }, "peerDependencies": { "typescript": "^7.0.2" } }, "sha512-Iu8rfsCWDt4P4gKoWZKR4uSKlxK8qDqibNK/tn/PKnAREFwD8J+2cj+QJ09jDhFboTcQ2p2dFKskewau4RNmdw=="],
 
-    "@flowscripter/plugin-api": ["@flowscripter/plugin-api@2.1.3", "", { "dependencies": { "@flowscripter/dynamic-cli-framework-api": "^5.1.18", "@flowscripter/dynamic-plugin-framework": "^2.3.12" }, "peerDependencies": { "typescript": "^7.0.2" } }, "sha512-3Yn1HiTQVGjCKAD2+AEFq9wyRHOK2NGFQVLp8o+HDLkFVoIbJdgeKgBIybQfjzEXEv4SlDgiv9KKjWhVwb4cDg=="],
+    "@flowscripter/plugin-api": ["@flowscripter/plugin-api@2.1.4", "", { "dependencies": { "@flowscripter/dynamic-cli-framework-api": "^5.2.1", "@flowscripter/dynamic-plugin-framework": "^2.3.12" }, "peerDependencies": { "typescript": "^7.0.2" } }, "sha512-j7ZqYctE7w/pNVezFz9hufIVzGXJbx3rKQd1adPF8NJX/t0GXak1fbF1reF6OML60Y/w3spapdNdBR+qn+8apw=="],
 
     "@oxfmt/binding-android-arm-eabi": ["@oxfmt/binding-android-arm-eabi@0.82.0", "", { "os": "android", "cpu": "arm" }, "sha512-VCKu4THx21RKLm6GskANVuZq3TMq9d6FPtGMlZuVKKmCt/J2qJmhULkHZ04c7OdcddxgnuxZRiXI9IkrzWKotA=="],
 
