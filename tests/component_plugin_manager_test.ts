@@ -306,7 +306,7 @@ describe("component plugin manager", () => {
 
   test("main entry stays free of Bun and Node imports", async () => {
     const result = await Bun.build({
-      entrypoints: [new URL("../index.ts", import.meta.url).pathname],
+      entrypoints: [`${import.meta.dir}/../index.ts`],
       target: "browser",
       external: ["@flowscripter/*"],
     });
