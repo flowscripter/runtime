@@ -373,9 +373,11 @@ describe("context", () => {
 });
 
 describe("runtime-agnostic source", () => {
-  test("src/ has no Bun, node: or process references", async () => {
+  test("src/ has no Bun, node: or process references outside the npm subpath", async () => {
     const forbidden = /\bBun\b|node:|\bprocess\b|\brequire\(/;
-    const files = [...new Bun.Glob("src/**/*.ts").scanSync({ cwd: `${import.meta.dir}/..` })];
+    const files = [
+      ...new Bun.Glob("src/**/*.ts").scanSync({ cwd: `${import.meta.dir}/..` }),
+    ].filter((file) => !file.endsWith("npm-component-plugin-manager.ts"));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const text = await Bun.file(`${import.meta.dir}/../${file}`).text();

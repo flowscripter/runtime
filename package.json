@@ -17,6 +17,7 @@
     "dist",
     "src",
     "index.ts",
+    "npm.ts",
     "README.md",
     "LICENSE"
   ],
@@ -29,6 +30,11 @@
       "bun": "./index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./npm": {
+      "bun": "./npm.ts",
+      "types": "./dist/npm.d.ts",
+      "default": "./dist/npm.js"
     }
   },
   "publishConfig": {
@@ -36,6 +42,9 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@flowscripter/dynamic-plugin-framework": "^2.4.0"
   },
   "devDependencies": {
     "@flowscripter/plugin-api": "^2.2.0",
