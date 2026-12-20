@@ -72,7 +72,7 @@ Generate HTML API Documentation:
 
 ### Overview
 
-`createRuntime(options)` returns an independent runtime instance with no module-level state and no platform-specific imports, so it runs under Bun and in browsers. The [browser WASM spike](spikes/browser-wasm/) checks this in Chromium and Firefox with a component whose state lives in WASM. The host supplies an already parsed config object and the `Logger`, `Output`, progress and metric sinks defined in `@flowscripter/plugin-api`.
+`createRuntime(options)` returns an independent runtime instance with no module-level state and no platform-specific imports, so it runs under Bun and in browsers. The [browser WASM spike](spikes/browser-wasm/) checks this in Chromium and Firefox with a component whose state lives in WASM. The host supplies an already parsed config object and the [`Logger`](https://flowscripter.github.io/plugin-api/interfaces/Logger.html), [`Output`](https://flowscripter.github.io/plugin-api/interfaces/Output.html), progress and metric sinks defined in `@flowscripter/plugin-api`.
 
 - Log level comes from `config.logLevel` (`debug`, `info`, `warn`, `error`, `silent`; default `info`) and is applied by the runtime before the host logger is called.
 - The runtime forwards only the arguments a caller passed to the host logger: omitted trailing `fields` and `cause` are not passed as `undefined`, so a variadic logger such as `console` prints just the message.
@@ -80,9 +80,9 @@ Generate HTML API Documentation:
 - Component config is returned opaque by `getComponentConfig(handle)`; each component validates its own config.
 - Unknown top-level config keys are ignored with a single warning.
 - Failures in host supplied loggers, outputs, callbacks and listeners never propagate to the caller.
-- `runtime.context` is the `RuntimeContext` passed to components. Each runtime owns in-memory defaults for the registry, datastore manager, session manager and session; nothing is shared between runtimes.
-- The built-in in-memory datastore has the handle `memory` and the session has the handle `default`. A `session` option is adopted as the `default` session. `createMemorySession()` returns an in-memory `Session` whose entries the host adds and removes with `add(entry)` and `remove(entry)`.
-- The context's `SessionManager` only lists sessions; sessions are not created or removed through it.
+- `runtime.context` is the [`RuntimeContext`](https://flowscripter.github.io/plugin-api/interfaces/RuntimeContext.html) passed to components. Each runtime owns in-memory defaults for the registry, datastore manager, session manager and session; nothing is shared between runtimes.
+- The built-in in-memory datastore has the handle `memory` and the session has the handle `default`. A `session` option is adopted as the `default` session. `createMemorySession()` returns an in-memory [`Session`](https://flowscripter.github.io/plugin-api/interfaces/Session.html) whose entries the host adds and removes with `add(entry)` and `remove(entry)`.
+- The context's [`SessionManager`](https://flowscripter.github.io/plugin-api/interfaces/SessionManager.html) only lists sessions; sessions are not created or removed through it.
 - `registerComponent(handle, component, kind)` (`kind` is `datastore` or `dataModel`) and `unregisterComponent(handle)` feed the registry. Handles must be non-empty and unique; duplicates throw.
 - `dispose()` returns a promise. Registered components are disposed in reverse registration order, errors from `dispose()` are logged and do not stop the others, then logging and output are silenced.
 
@@ -99,7 +99,7 @@ A component plugin provides `FLOWSCRIPTER_DATASTORE` or `FLOWSCRIPTER_DATA_MODEL
 
 ### Class Diagram
 
-A `Runtime` owns one `RuntimeContext`. The context's registry and datastore manager are views over the runtime's component registry, which starts with the in-memory datastore `memory`. The session manager starts with the session `default`, an in-memory session unless the host supplies one. Interfaces come from `@flowscripter/plugin-api`; `MemoryDatastore` and `MemorySession` are exported, a `ComponentPluginManager` registers plugin components with a `Runtime`, `InternalSessionManager` and `ComponentRegistry` are internal to this module.
+A [`Runtime`](https://flowscripter.github.io/runtime/interfaces/Runtime.html) owns one [`RuntimeContext`](https://flowscripter.github.io/plugin-api/interfaces/RuntimeContext.html). The context's registry and datastore manager are views over the runtime's component registry, which starts with the in-memory datastore `memory`. The session manager starts with the session `default`, an in-memory session unless the host supplies one. Interfaces come from `@flowscripter/plugin-api`; [`MemoryDatastore`](https://flowscripter.github.io/runtime/interfaces/MemoryDatastore.html) and [`MemorySession`](https://flowscripter.github.io/runtime/interfaces/MemorySession.html) are exported, a [`ComponentPluginManager`](https://flowscripter.github.io/runtime/interfaces/ComponentPluginManager.html) registers plugin components with a `Runtime`, `InternalSessionManager` and `ComponentRegistry` are internal to this module.
 
 ```mermaid
 classDiagram
