@@ -6,3 +6,10 @@ export { createMemorySession } from "./src/default-session.ts";
 export type { MemorySession } from "./src/default-session.ts";
 export type { MemoryDatastore } from "./src/data.ts";
 export type { ComponentKind } from "./src/registry.ts";
+export { createComponentPluginManager } from "./src/component-plugin-manager.ts";
+export type {
+  ComponentInfo,
+  ComponentPluginManager,
+  ComponentPluginManagerOptions,
+  ComponentStatus,
+} from "./src/component-plugin-manager.ts";

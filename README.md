@@ -32,6 +32,16 @@ const runtime = createRuntime({
 runtime.updateConfig({ logLevel: "debug" });
 ```
 
+Load component plugins installed in a `node_modules` folder (Bun only):
+
+```typescript
+import { createNpmComponentPluginManager } from "@flowscripter/runtime/npm";
+
+const components = createNpmComponentPluginManager({ runtime, nodeModulesPath });
+await components.load();
+components.list(); // handle, kind, componentName, componentVersion, pluginData, status
+```
+
 ## Development
 
 Install dependencies:
@@ -76,9 +86,20 @@ Generate HTML API Documentation:
 - `registerComponent(handle, component, kind)` (`kind` is `datastore` or `dataModel`) and `unregisterComponent(handle)` feed the registry. Handles must be non-empty and unique; duplicates throw.
 - `dispose()` returns a promise. Registered components are disposed in reverse registration order, errors from `dispose()` are logged and do not stop the others, then logging and output are silenced.
 
+### Component Plugins
+
+A component plugin provides `FLOWSCRIPTER_DATASTORE` or `FLOWSCRIPTER_DATA_MODEL` extensions whose factories return a `ComponentFactory` from `@flowscripter/plugin-api`.
+
+- `createComponentPluginManager({ runtime, pluginManager })` in the main entry is browser-safe and takes any dynamic-plugin-framework `PluginManager`. It imports nothing at runtime from `@flowscripter/plugin-api` or `@flowscripter/dynamic-plugin-framework`, so browser bundles don't pull them in.
+- `createNpmComponentPluginManager({ runtime, nodeModulesPath, remotes? })` in the Bun-only subpath `@flowscripter/runtime/npm` wraps an `NpmPluginManager` over `nodeModulesPath` (required, no default) with the `flowscripter-plugin` package.json namespace. Hosts pass the folder their command plugins are installed into.
+- `load()` registers the datastore extension point, then the data model one, and loads each discovered component in turn: it instantiates the factory, resolves the config as `runtime.getComponentConfig(handle) ?? factory.defaultConfig`, calls `create(runtime.context, config)` and registers the result with `runtime.registerComponent(handle, component, kind)`. Any failure, including a `ComponentConfigError` or a duplicate handle, is logged and that component is skipped; a component that was created but could not be registered is disposed. `load()` runs once; later calls return the same promise.
+- The handle, which is also the key in `config.components`, is the plugin ID (the npm package name) when the plugin has one component extension, and `<pluginId>#datastore` or `<pluginId>#dataModel` when it has more than one. A framework handle that isn't `<repositoryIndex>:<pluginId>:<extensionId>` is used as is.
+- `list()` returns each discovered component, datastores first, with its handle, kind, framework `extensionHandle`, `componentName` and `componentVersion` (from the extension data), `pluginData`, and `status` `registered` or `skipped` with the `reason`.
+- Not yet provided: the plugin-api compatibility check, shared module registration and `refresh()` after a plugin is installed (flowscripter/runtime#47).
+
 ### Class Diagram
 
-A `Runtime` owns one `RuntimeContext`. The context's registry and datastore manager are views over the runtime's component registry, which starts with the in-memory datastore `memory`. The session manager starts with the session `default`, an in-memory session unless the host supplies one. Interfaces come from `@flowscripter/plugin-api`; `MemoryDatastore` and `MemorySession` are exported, `InternalSessionManager` and `ComponentRegistry` are internal to this module.
+A `Runtime` owns one `RuntimeContext`. The context's registry and datastore manager are views over the runtime's component registry, which starts with the in-memory datastore `memory`. The session manager starts with the session `default`, an in-memory session unless the host supplies one. Interfaces come from `@flowscripter/plugin-api`; `MemoryDatastore` and `MemorySession` are exported, a `ComponentPluginManager` registers plugin components with a `Runtime`, `InternalSessionManager` and `ComponentRegistry` are internal to this module.
 
 ```mermaid
 classDiagram
@@ -90,6 +111,10 @@ classDiagram
         +unregisterComponent(handle) Promise~boolean~
         +updateConfig(config)
         +dispose() Promise~void~
+    }
+    class ComponentPluginManager {
+        +load() Promise~void~
+        +list() ComponentInfo[]
     }
     class RuntimeContext {
         +registry: Registry
@@ -147,6 +172,7 @@ classDiagram
     }
 
     Runtime *-- RuntimeContext
+    ComponentPluginManager --> Runtime : registerComponent
     Runtime *-- ComponentRegistry
     RuntimeContext --> Registry
     RuntimeContext --> DatastoreManager
