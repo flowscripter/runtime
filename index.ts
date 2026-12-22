@@ -6,10 +6,13 @@ export { createMemorySession } from "./src/default-session.ts";
 export type { MemorySession } from "./src/default-session.ts";
 export type { MemoryDatastore } from "./src/data.ts";
 export type { ComponentKind } from "./src/registry.ts";
+export { checkPluginApiCompatibility } from "./src/compatibility.ts";
+export type { PluginApiCompatibility, SemverSatisfies } from "./src/compatibility.ts";
 export { createComponentPluginManager } from "./src/component-plugin-manager.ts";
 export type {
   ComponentInfo,
   ComponentPluginManager,
   ComponentPluginManagerOptions,
+  PluginApiCheck,
   ComponentStatus,
 } from "./src/component-plugin-manager.ts";

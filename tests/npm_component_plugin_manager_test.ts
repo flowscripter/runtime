@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
+import { ComponentConfigError } from "@flowscripter/plugin-api";
+import pluginApiPackage from "@flowscripter/plugin-api/package.json" with { type: "json" };
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,6 +43,17 @@ beforeAll(async () => {
 `,
   );
   await writePlugin(
+    "@test/old-store",
+    { extensionPoints: ["FLOWSCRIPTER_DATASTORE"], pluginData: { pluginApiVersion: "^1.0.0" } },
+    `export default {
+  extensionDescriptors: [{
+    extensionPoint: "FLOWSCRIPTER_DATASTORE",
+    factory: { create: async () => { throw new Error("must not be instantiated"); } },
+  }],
+};
+`,
+  );
+  await writePlugin(
     "not-a-plugin",
     undefined,
     `export default {};
@@ -58,7 +71,7 @@ describe("npm component plugin manager", () => {
     const manager = createNpmComponentPluginManager({ runtime, nodeModulesPath });
     await manager.load();
 
-    expect(manager.list()).toMatchObject([
+    expect(manager.list().filter((c) => c.status !== "incompatible")).toMatchObject([
       {
         handle: "@test/store",
         kind: "datastore",
@@ -67,11 +80,94 @@ describe("npm component plugin manager", () => {
         status: "registered",
       },
     ]);
-    expect(manager.list()[0]!.pluginData?.get("pluginApiVersion")).toBe("^2.0.0");
+    expect(
+      manager
+        .list()
+        .find((c) => c.handle === "@test/store")!
+        .pluginData?.get("pluginApiVersion"),
+    ).toBe("^2.0.0");
     const store = Array.from(runtime.context.registry.getAllDatastores()).find(
       ([h]) => h === "@test/store",
     );
     expect(store?.[1].config).toEqual({ size: 5 });
+  });
+
+  test("leaves out a plugin built for another plugin-api version", async () => {
+    const logger = { debug() {}, info() {}, warn: mock(() => {}), error() {} };
+    const manager = createNpmComponentPluginManager({
+      runtime: createRuntime({ logger }),
+      nodeModulesPath,
+    });
+    await manager.load();
+
+    expect(manager.list().find((c) => c.handle === "@test/old-store")).toMatchObject({
+      status: "incompatible",
+      reason: `the plugin needs plugin-api ^1.0.0, the host has ${pluginApiPackage.version}`,
+    });
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  test("refresh registers a plugin added at runtime that uses the host's plugin-api", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "runtime-npm-refresh-"));
+    try {
+      const runtime = createRuntime();
+      const manager = createNpmComponentPluginManager({ runtime, nodeModulesPath: folder });
+      await manager.load();
+      expect(manager.list()).toEqual([]);
+
+      const dir = join(folder, "@test/added");
+      await mkdir(dir, { recursive: true });
+      await writeFile(
+        join(dir, "package.json"),
+        JSON.stringify({
+          name: "@test/added",
+          version: "1.0.0",
+          type: "module",
+          main: "index.js",
+          "flowscripter-plugin": {
+            extensionPoints: ["FLOWSCRIPTER_DATASTORE"],
+            pluginData: { pluginApiVersion: "^2.0.0" },
+          },
+        }),
+      );
+      // The folder has no copy of @flowscripter/plugin-api: the import resolves to the host's.
+      await writeFile(
+        join(dir, "index.js"),
+        `import { ComponentConfigError } from "@flowscripter/plugin-api";
+export default {
+  extensionDescriptors: [{
+    extensionPoint: "FLOWSCRIPTER_DATASTORE",
+    factory: { create: async () => ({
+      create: async () => ({ errorType: ComponentConfigError, getAllDataEntries: async function* () {} }),
+    }) },
+  }],
+};
+`,
+      );
+      await manager.refresh();
+
+      expect(manager.list()).toMatchObject([{ handle: "@test/added", status: "registered" }]);
+      const added = Array.from(runtime.context.registry.getAllDatastores()).find(
+        ([h]) => h === "@test/added",
+      )?.[1] as unknown as { errorType: unknown };
+      expect(added.errorType).toBe(ComponentConfigError);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
+  test("install refuses an incompatible plugin before installing", async () => {
+    const manager = createNpmComponentPluginManager({ runtime: createRuntime(), nodeModulesPath });
+    const descriptor = {
+      pluginId: "@test/future",
+      name: "@test/future",
+      version: "1.0.0",
+      extensionPoints: ["FLOWSCRIPTER_DATASTORE"],
+      pluginData: new Map([["pluginApiVersion", "^9.0.0"]]),
+    };
+    await expect(manager.install(descriptor)).rejects.toThrow(
+      `Cannot install @test/future: the plugin needs plugin-api ^9.0.0, the host has ${pluginApiPackage.version}`,
+    );
   });
 
   test("an empty folder registers nothing", async () => {

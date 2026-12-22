@@ -37,9 +37,15 @@ Load component plugins installed in a `node_modules` folder (Bun only):
 ```typescript
 import { createNpmComponentPluginManager } from "@flowscripter/runtime/npm";
 
-const components = createNpmComponentPluginManager({ runtime, nodeModulesPath });
+const components = createNpmComponentPluginManager({ runtime, nodeModulesPath, remotes });
 await components.load();
 components.list(); // handle, kind, componentName, componentVersion, pluginData, status
+
+// Refuses a plugin built for another plugin-api version, installs it, then refreshes.
+await components.install(descriptor);
+
+// After installing a plugin some other way, register its components.
+await components.refresh();
 ```
 
 ## Development
@@ -90,12 +96,14 @@ Generate HTML API Documentation:
 
 A component plugin provides [`FLOWSCRIPTER_DATASTORE`](https://flowscripter.github.io/plugin-api/variables/FLOWSCRIPTER_DATASTORE.html) or [`FLOWSCRIPTER_DATA_MODEL`](https://flowscripter.github.io/plugin-api/variables/FLOWSCRIPTER_DATA_MODEL.html) extensions whose factories return a [`ComponentFactory`](https://flowscripter.github.io/plugin-api/interfaces/ComponentFactory.html) from `@flowscripter/plugin-api`.
 
-- `createComponentPluginManager({ runtime, pluginManager })` in the main entry is browser-safe and takes any dynamic-plugin-framework [`PluginManager`](https://flowscripter.github.io/dynamic-plugin-framework/interfaces/PluginManager.html). It imports nothing at runtime from `@flowscripter/plugin-api` or `@flowscripter/dynamic-plugin-framework`, so browser bundles don't pull them in.
-- `createNpmComponentPluginManager({ runtime, nodeModulesPath, remotes? })` in the Bun-only subpath `@flowscripter/runtime/npm` wraps an [`NpmPluginManager`](https://flowscripter.github.io/dynamic-plugin-framework/classes/NpmPluginManager.html) over `nodeModulesPath` (required, no default) with the `flowscripter-plugin` package.json namespace. Hosts pass the folder their command plugins are installed into.
+- `createComponentPluginManager({ runtime, pluginManager, pluginApiCheck? })` in the main entry is browser-safe and takes any dynamic-plugin-framework [`PluginManager`](https://flowscripter.github.io/dynamic-plugin-framework/interfaces/PluginManager.html). It imports nothing at runtime from `@flowscripter/plugin-api` or `@flowscripter/dynamic-plugin-framework`, so browser bundles don't pull them in.
+- `createNpmComponentPluginManager({ runtime, nodeModulesPath, remotes?, hostPluginApiVersion? })` in the Bun-only subpath `@flowscripter/runtime/npm` wraps an [`NpmPluginManager`](https://flowscripter.github.io/dynamic-plugin-framework/classes/NpmPluginManager.html) over `nodeModulesPath` (required, no default) with the `flowscripter-plugin` package.json namespace. Hosts pass the folder their command plugins are installed into. It registers the host's `@flowscripter/plugin-api` with [`registerSharedModules`](https://flowscripter.github.io/dynamic-plugin-framework/functions/registerSharedModules.html), so plugins built with it as an external get the host's single copy, and checks plugins against the host's plugin-api version (by default the version of the `@flowscripter/plugin-api` package the host resolves) using `Bun.semver.satisfies`.
 - `load()` registers the datastore extension point, then the data model one, and loads each discovered component in turn: it instantiates the factory, resolves the config as `runtime.getComponentConfig(handle) ?? factory.defaultConfig`, calls `create(runtime.context, config)` and registers the result with `runtime.registerComponent(handle, component, kind)`. Any failure, including a [`ComponentConfigError`](https://flowscripter.github.io/plugin-api/classes/ComponentConfigError.html) or a duplicate handle, is logged and that component is skipped; a component that was created but could not be registered is disposed. `load()` runs once; later calls return the same promise.
 - The handle, which is also the key in `config.components`, is the plugin ID (the npm package name) when the plugin has one component extension, and `<pluginId>#datastore` or `<pluginId>#dataModel` when it has more than one. A framework handle that isn't `<repositoryIndex>:<pluginId>:<extensionId>` is used as is.
-- `list()` returns each discovered component, datastores first, with its handle, kind, framework `extensionHandle`, `componentName` and `componentVersion` (from the extension data), `pluginData`, and `status` `registered` or `skipped` with the `reason`.
-- Not yet provided: the plugin-api compatibility check, shared module registration and `refresh()` after a plugin is installed (flowscripter/runtime#47).
+- With `pluginApiCheck: { hostPluginApiVersion, satisfies }`, each discovered component's `pluginData.pluginApiVersion` range must be satisfied by the host's plugin-api version. A plugin that fails, or declares no range, is warned about once, listed as `incompatible` with the reason, and never instantiated. [`checkPluginApiCompatibility`](https://flowscripter.github.io/runtime/functions/checkPluginApiCompatibility.html) is the same check, for hosts to use on a remote descriptor's `pluginData` before installing.
+- `refresh()` calls the plugin manager's `refresh()` (after `load()`, which it calls if needed) and registers the components of plugins added since, with the same handles, config and compatibility rules. Refreshing again registers nothing twice. Plugins that were upgraded or removed are not reloaded; the host must restart.
+- `install(descriptor, options?)` on the npm manager checks the descriptor's `pluginData` first and throws without installing anything if the plugin is incompatible, then installs it into `nodeModulesPath` and calls `refresh()`.
+- `list()` returns each discovered component in discovery order, datastores first within each scan, with its handle, kind, framework `extensionHandle`, `componentName` and `componentVersion` (from the extension data), `pluginData`, and `status` `registered`, `skipped` or `incompatible` with the `reason`.
 
 ### Class Diagram
 
@@ -114,6 +122,7 @@ classDiagram
     }
     class ComponentPluginManager {
         +load() Promise~void~
+        +refresh() Promise~void~
         +list() ComponentInfo[]
     }
     class RuntimeContext {
