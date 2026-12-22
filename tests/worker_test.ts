@@ -1,6 +1,14 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { ComponentFactory, Datastore, StructuredValue } from "@flowscripter/plugin-api";
-import { createMemoryDatastore, createMemorySession, createRuntime } from "../index.ts";
+import type {
+  ComponentFactory,
+  Datastore,
+  StructuredValue,
+} from "@flowscripter/plugin-api";
+import {
+  createMemoryDatastore,
+  createMemorySession,
+  createRuntime,
+} from "../index.ts";
 import { connect } from "./fixtures/worker/channel.ts";
 import plugin from "./fixtures/worker/plugin.ts";
 import type { SummaryConfig } from "./fixtures/worker/plugin.ts";
@@ -30,15 +38,24 @@ function setup() {
   source.add({ modelHandle: "model" });
   source.add({ modelHandle: "unknown-model" });
   runtime.registerComponent("source", source, "datastore");
-  runtime.registerComponent("model", { config: { name: "Model" } }, "dataModel");
+  runtime.registerComponent(
+    "model",
+    { config: { name: "Model" } },
+    "dataModel",
+  );
   return { runtime, logger, written };
 }
 
 // The error cause in a comparable form, the same for an in-process Error and its reduced copy
 function describeCause(cause: unknown, seen = new Set<unknown>()): unknown {
-  if (typeof cause !== "object" || cause === null || seen.has(cause)) return undefined;
+  if (typeof cause !== "object" || cause === null || seen.has(cause))
+    return undefined;
   seen.add(cause);
-  const { name, message, stack } = cause as { name: string; message: string; stack?: unknown };
+  const { name, message, stack } = cause as {
+    name: string;
+    message: string;
+    stack?: unknown;
+  };
   return {
     name,
     message,
@@ -69,26 +86,33 @@ async function observe(
       fields,
       describeCause(cause),
     ]),
-    datastores: await Array.fromAsync(runtime.context.registry.getAllDatastores()),
+    datastores: await Array.fromAsync(
+      runtime.context.registry.getAllDatastores(),
+    ),
   };
 }
 
 async function runInProcess() {
   const observed = setup();
-  const factory = (await plugin.extensionDescriptors[0]!.factory.create()) as ComponentFactory<
-    SummaryConfig,
-    Datastore
-  >;
+  const factory =
+    (await plugin.extensionDescriptors[0]!.factory.create()) as ComponentFactory<
+      SummaryConfig,
+      Datastore
+    >;
   const store = await factory.create(observed.runtime.context, CONFIG);
   return observe(store, observed, async () => {});
 }
 
 async function runInWorker() {
   const observed = setup();
-  const worker = new Worker(`${import.meta.dir}/fixtures/worker/host-worker.ts`);
+  const worker = new Worker(
+    `${import.meta.dir}/fixtures/worker/host-worker.ts`,
+  );
   try {
     const channel = connect(worker, serveContext(observed.runtime.context));
-    const { config } = (await channel.call("plugin", undefined, "create", [CONFIG])) as {
+    const { config } = (await channel.call("plugin", undefined, "create", [
+      CONFIG,
+    ])) as {
       config: unknown;
     };
     const store = remoteDatastore(channel, "component", undefined, config);
@@ -109,17 +133,29 @@ async function runOverChannel() {
   port1.start();
   port2.start();
   try {
-    let component: Datastore | undefined;
+    const ref: { component?: Datastore } = {};
     const pluginSide = connect(port2, (_target, _handle, method, args) =>
-      (component as unknown as Record<string, (...args: unknown[]) => unknown>)[method]!(...args),
+      (
+        ref.component as unknown as Record<
+          string,
+          (...args: unknown[]) => unknown
+        >
+      )[method]!(...args),
     );
-    const factory = (await plugin.extensionDescriptors[0]!.factory.create()) as ComponentFactory<
-      SummaryConfig,
-      Datastore
-    >;
+    const factory =
+      (await plugin.extensionDescriptors[0]!.factory.create()) as ComponentFactory<
+        SummaryConfig,
+        Datastore
+      >;
     const hostSide = connect(port1, serveContext(observed.runtime.context));
-    component = await factory.create(remoteContext(pluginSide), CONFIG);
-    const store = remoteDatastore(hostSide, "component", undefined, component.config);
+    const component = await factory.create(remoteContext(pluginSide), CONFIG);
+    ref.component = component;
+    const store = remoteDatastore(
+      hostSide,
+      "component",
+      undefined,
+      component.config,
+    );
     return await observe(store, observed, async () => {
       await hostSide.call("component", undefined, "getAllDataEntries", []);
     });
@@ -134,17 +170,32 @@ describe("component plugin behind a Worker boundary", () => {
     const inProcess = await runInProcess();
     const inWorker = await runInWorker();
 
-    expect(inProcess.entries).toEqual([{ modelHandle: "model" }, { modelHandle: "unknown-model" }]);
+    expect(inProcess.entries).toEqual([
+      { modelHandle: "model" },
+      { modelHandle: "unknown-model" },
+    ]);
     expect(inProcess.written).toEqual([
       {
         label: "worker-test",
         rows: [
-          { store: "source", kind: "datastore", model: "model", modelConfig: { name: "Model" } },
-          { store: "source", kind: "datastore", model: "unknown-model", modelConfig: null },
+          {
+            store: "source",
+            kind: "datastore",
+            model: "model",
+            modelConfig: { name: "Model" },
+          },
+          {
+            store: "source",
+            kind: "datastore",
+            model: "unknown-model",
+            modelConfig: null,
+          },
         ],
       },
     ]);
-    expect(inProcess.debug).toEqual([["summarising for worker-test", undefined]]);
+    expect(inProcess.debug).toEqual([
+      ["summarising for worker-test", undefined],
+    ]);
     expect(inProcess.error).toEqual([
       [
         "lookup failed",
@@ -153,11 +204,19 @@ describe("component plugin behind a Worker boundary", () => {
           name: "Error",
           message: "lookup failed",
           hasStack: true,
-          cause: { name: "Error", message: "not registered", hasStack: true, cause: undefined },
+          cause: {
+            name: "Error",
+            message: "not registered",
+            hasStack: true,
+            cause: undefined,
+          },
         },
       ],
     ]);
-    expect(inProcess.info.map(([message]) => message)).toEqual(["summarised", "disposed"]);
+    expect(inProcess.info.map(([message]) => message)).toEqual([
+      "summarised",
+      "disposed",
+    ]);
     expect(inWorker).toEqual(inProcess);
     expect(await runOverChannel()).toEqual(inProcess);
   });
@@ -195,7 +254,9 @@ describe("remote context over an in-thread channel", () => {
         { handle: "source", kind: "datastore" },
       ]);
       const store = await context.datastoreManager.get("source");
-      expect(await Array.fromAsync(store!.getAllDataEntries())).toEqual([{ modelHandle: "model" }]);
+      expect(await Array.fromAsync(store!.getAllDataEntries())).toEqual([
+        { modelHandle: "model" },
+      ]);
       expect(await context.datastoreManager.get("missing")).toBeUndefined();
       // the host's memory datastore has no dispose, so the call is rejected across the channel
       await expect(store!.dispose!()).rejects.toThrow();
@@ -208,9 +269,9 @@ describe("remote context over an in-thread channel", () => {
         { modelHandle: "model" },
       ]);
       expect(await context.sessionManager.get("missing")).toBeUndefined();
-      expect(await Array.fromAsync(context.session.getAllDataEntries())).toEqual([
-        { modelHandle: "model" },
-      ]);
+      expect(
+        await Array.fromAsync(context.session.getAllDataEntries()),
+      ).toEqual([{ modelHandle: "model" }]);
 
       context.logger.warn("careful", { n: 1 });
       context.reportProgress({ id: "1", operation: "o", state: "start" });
@@ -219,7 +280,11 @@ describe("remote context over an in-thread channel", () => {
         "Unknown target: unknown",
       );
       expect(warn).toHaveBeenCalledWith("careful", { n: 1 });
-      expect(onProgress).toHaveBeenCalledWith({ id: "1", operation: "o", state: "start" });
+      expect(onProgress).toHaveBeenCalledWith({
+        id: "1",
+        operation: "o",
+        state: "start",
+      });
       expect(onMetric).toHaveBeenCalledWith({ name: "m", value: 1 });
     } finally {
       port1.close();
