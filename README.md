@@ -211,7 +211,7 @@ classDiagram
 The Worker side is test-only, under `tests/fixtures/worker/`; the runtime has no production Worker host.
 
 - `channel.ts` is a message channel. Calls are answered with a reply, `AsyncIterable` results are pulled one item per message, and `void` methods (logging, output, progress, metrics) are sent without a reply.
-- `proxy.ts` has `remoteContext`, the `RuntimeContext` the plugin sees inside the Worker, and `serveContext`, which answers its calls on the host side from the real context. Components never cross: the host sends a copy of a component's config and the plugin addresses it by handle. The host reaches the plugin's datastore through `remoteDatastore` in the same way.
+- `proxy.ts` has `remoteContext`, the [`RuntimeContext`](https://flowscripter.github.io/plugin-api/interfaces/RuntimeContext.html) the plugin sees inside the Worker, and `serveContext`, which answers its calls on the host side from the real context. Components never cross: the host sends a copy of a component's config and the plugin addresses it by handle. The host reaches the plugin's datastore through `remoteDatastore` in the same way.
 - On the plugin side, a lazy `debug` message is evaluated before it is sent, and an `error` cause is reduced by `reduceCause` to `name`, `message`, `stack` and its reduced `cause`, ending at a cycle.
 - `host-worker.ts` is the Worker entry. It loads `plugin.ts` and creates its component with the remote context.
 
