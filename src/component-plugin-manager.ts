@@ -7,6 +7,8 @@ import type {
   FLOWSCRIPTER_DATASTORE,
   FlowscripterComponent,
 } from "@flowscripter/plugin-api";
+import { checkPluginApiCompatibility } from "./compatibility.ts";
+import type { SemverSatisfies } from "./compatibility.ts";
 import type { ComponentKind } from "./registry.ts";
 import type { Runtime } from "./runtime.ts";
 
@@ -26,9 +28,21 @@ export interface ComponentPluginManagerOptions {
   runtime: Runtime;
   /** Any dynamic-plugin-framework `PluginManager`; the manager registers the component extension points on it. */
   pluginManager: PluginManager;
+  /**
+   * When set, a plugin whose `pluginData.pluginApiVersion` range the host's plugin-api version
+   * does not satisfy is warned about, listed as `incompatible` and not instantiated.
+   */
+  pluginApiCheck?: PluginApiCheck;
 }
 
-export type ComponentStatus = "registered" | "skipped";
+export interface PluginApiCheck {
+  /** The host's `@flowscripter/plugin-api` version. */
+  hostPluginApiVersion: string;
+  /** The semver check. The npm subpath passes the runtime's own. */
+  satisfies: SemverSatisfies;
+}
+
+export type ComponentStatus = "registered" | "skipped" | "incompatible";
 
 export interface ComponentInfo {
   /** Key in `config.components` and the handle the component is registered under in the runtime. */
@@ -40,7 +54,7 @@ export interface ComponentInfo {
   readonly componentVersion?: string;
   readonly pluginData?: ReadonlyMap<string, string>;
   readonly status: ComponentStatus;
-  /** Why the component was skipped. */
+  /** Why the component was skipped or is incompatible. */
   readonly reason?: string;
 }
 
@@ -50,7 +64,13 @@ export interface ComponentPluginManager {
    * factory or `create` fails is logged and skipped. Later calls return the first call's promise.
    */
   load(): Promise<void>;
-  /** Every component discovered by `load()`, datastores first, in discovery order. */
+  /**
+   * Scans again for plugins added since `load()` (calling it first if needed) and registers
+   * their components. Plugins that were upgraded or removed keep their old version until the host
+   * restarts.
+   */
+  refresh(): Promise<void>;
+  /** Every component discovered so far, in discovery order: datastores first within each scan. */
   list(): ReadonlyArray<ComponentInfo>;
 }
 
@@ -109,12 +129,37 @@ export function createComponentPluginManager(
     }
   };
 
-  const run = async () => {
+  const seen = new Set<string>();
+  const warnedPlugins = new Set<string>();
+
+  const incompatibility = (pluginId: string, extension: ExtensionInfo): string | undefined => {
+    const check = options.pluginApiCheck;
+    if (check === undefined) {
+      return undefined;
+    }
+    const result = checkPluginApiCompatibility(
+      check.hostPluginApiVersion,
+      extension.pluginData,
+      check.satisfies,
+    );
+    if (result.compatible) {
+      return undefined;
+    }
+    if (!warnedPlugins.has(pluginId)) {
+      warnedPlugins.add(pluginId);
+      logger.warn("Incompatible plugin, skipping", { pluginId, reason: result.reason ?? "" });
+    }
+    return result.reason;
+  };
+
+  const loadNew = async () => {
     const discovered: Array<[ComponentKind, ExtensionInfo]> = [];
     for (const [extensionPoint, kind] of EXTENSION_POINTS) {
-      await pluginManager.registerExtensions(extensionPoint);
       for (const extension of await pluginManager.getRegisteredExtensions(extensionPoint)) {
-        discovered.push([kind, extension]);
+        if (!seen.has(extension.extensionHandle)) {
+          seen.add(extension.extensionHandle);
+          discovered.push([kind, extension]);
+        }
       }
     }
 
@@ -127,7 +172,14 @@ export function createComponentPluginManager(
     for (const [kind, extension] of discovered) {
       const pluginId = pluginIdOf(extension.extensionHandle);
       const handle = perPlugin.get(pluginId)! > 1 ? `${pluginId}#${kind}` : pluginId;
-      const reason = await loadOne(handle, kind, extension);
+      const incompatible = incompatibility(pluginId, extension);
+      const reason = incompatible ?? (await loadOne(handle, kind, extension));
+      let status: ComponentStatus = "registered";
+      if (incompatible !== undefined) {
+        status = "incompatible";
+      } else if (reason !== undefined) {
+        status = "skipped";
+      }
       components.push({
         handle,
         kind,
@@ -135,16 +187,35 @@ export function createComponentPluginManager(
         componentName: extension.extensionData?.get(NAME_KEY),
         componentVersion: extension.extensionData?.get(VERSION_KEY),
         pluginData: extension.pluginData,
-        status: reason === undefined ? "registered" : "skipped",
+        status,
         ...(reason === undefined ? {} : { reason }),
       });
     }
   };
 
+  const run = async () => {
+    for (const [extensionPoint] of EXTENSION_POINTS) {
+      await pluginManager.registerExtensions(extensionPoint);
+    }
+    await loadNew();
+  };
+
+  let refreshing: Promise<void> = Promise.resolve();
+
   return {
     load() {
       loading ??= run();
       return loading;
+    },
+    refresh() {
+      const next = refreshing.then(async () => {
+        loading ??= run();
+        await loading;
+        await pluginManager.refresh();
+        await loadNew();
+      });
+      refreshing = next.catch(() => {});
+      return next;
     },
     list: () => components.slice(),
   };

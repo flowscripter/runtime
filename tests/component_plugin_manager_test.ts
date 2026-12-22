@@ -6,6 +6,7 @@ import {
   ComponentConfigError,
   FLOWSCRIPTER_DATA_MODEL,
   FLOWSCRIPTER_DATASTORE,
+  PLUGIN_API_VERSION_KEY,
 } from "@flowscripter/plugin-api";
 import type { RuntimeContext } from "@flowscripter/plugin-api";
 import { createComponentPluginManager, createRuntime, MEMORY_DATASTORE_HANDLE } from "../index.ts";
@@ -302,6 +303,122 @@ describe("component plugin manager", () => {
     });
     await manager.load();
     expect(manager.list()[0]).toMatchObject({ status: "skipped", reason: "Runtime is disposed" });
+  });
+
+  test("leaves out incompatible plugins and warns once per plugin", async () => {
+    const logger = makeLogger();
+    const runtime = createRuntime({ logger });
+    const compatible = factory();
+    const incompatible = factory();
+    const undeclared = factory();
+    const manager = createComponentPluginManager({
+      runtime,
+      pluginManager: stubPluginManager([
+        {
+          extensionHandle: "0:good:0",
+          extensionPoint: FLOWSCRIPTER_DATASTORE,
+          factory: compatible,
+          pluginData: new Map([[PLUGIN_API_VERSION_KEY, "^2.0.0"]]),
+        },
+        {
+          extensionHandle: "0:old:0",
+          extensionPoint: FLOWSCRIPTER_DATASTORE,
+          factory: incompatible,
+          pluginData: new Map([[PLUGIN_API_VERSION_KEY, "^1.0.0"]]),
+        },
+        {
+          extensionHandle: "0:old:1",
+          extensionPoint: FLOWSCRIPTER_DATA_MODEL,
+          factory: incompatible,
+          pluginData: new Map([[PLUGIN_API_VERSION_KEY, "^1.0.0"]]),
+        },
+        {
+          extensionHandle: "0:bare:0",
+          extensionPoint: FLOWSCRIPTER_DATASTORE,
+          factory: undeclared,
+        },
+      ]),
+      pluginApiCheck: { hostPluginApiVersion: "2.2.2", satisfies: Bun.semver.satisfies },
+    });
+    await manager.load();
+
+    expect(manager.list().map(({ handle, status }) => [handle, status])).toEqual([
+      ["good", "registered"],
+      ["old#datastore", "incompatible"],
+      ["bare", "incompatible"],
+      ["old#dataModel", "incompatible"],
+    ]);
+    expect(manager.list()[1]!.reason).toBe(
+      "the plugin needs plugin-api ^1.0.0, the host has 2.2.2",
+    );
+    expect(manager.list()[2]!.reason).toBe("the plugin declares no pluginApiVersion");
+    expect(compatible.create).toHaveBeenCalledTimes(1);
+    expect(incompatible.create).not.toHaveBeenCalled();
+    expect(undeclared.create).not.toHaveBeenCalled();
+    expect(logger.warn.mock.calls.map((call) => (call as unknown[])[1])).toEqual([
+      { pluginId: "old", reason: "the plugin needs plugin-api ^1.0.0, the host has 2.2.2" },
+      { pluginId: "bare", reason: "the plugin declares no pluginApiVersion" },
+    ]);
+  });
+
+  test("refresh registers plugins added after load, once", async () => {
+    const extensions: StubExtension[] = [
+      { extensionHandle: "0:first:0", extensionPoint: FLOWSCRIPTER_DATASTORE, factory: factory() },
+    ];
+    const pluginManager = stubPluginManager(extensions);
+    const refresh = mock(pluginManager.refresh);
+    const runtime = createRuntime();
+    const manager = createComponentPluginManager({
+      runtime,
+      pluginManager: { ...pluginManager, refresh },
+      pluginApiCheck: { hostPluginApiVersion: "2.2.2", satisfies: Bun.semver.satisfies },
+    });
+    extensions[0]!.pluginData = new Map([[PLUGIN_API_VERSION_KEY, "^2.0.0"]]);
+    await manager.load();
+
+    const added = factory({ size: 2 });
+    extensions.push(
+      {
+        extensionHandle: "0:added:0",
+        extensionPoint: FLOWSCRIPTER_DATASTORE,
+        factory: added,
+        pluginData: new Map([[PLUGIN_API_VERSION_KEY, "^2.1.0"]]),
+      },
+      {
+        extensionHandle: "0:too-new:0",
+        extensionPoint: FLOWSCRIPTER_DATASTORE,
+        factory: factory(),
+        pluginData: new Map([[PLUGIN_API_VERSION_KEY, "^3.0.0"]]),
+      },
+    );
+    await manager.refresh();
+    await manager.refresh();
+
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(manager.list().map(({ handle, status }) => [handle, status])).toEqual([
+      ["first", "registered"],
+      ["added", "registered"],
+      ["too-new", "incompatible"],
+    ]);
+    expect(added.create).toHaveBeenCalledTimes(1);
+    const handles = Array.from(runtime.context.registry.getAllDatastores()).map(([h]) => h);
+    expect(handles).toContain("added");
+    expect(handles).not.toContain("too-new");
+  });
+
+  test("refresh loads first when load was not called", async () => {
+    const manager = createComponentPluginManager({
+      runtime: createRuntime(),
+      pluginManager: stubPluginManager([
+        {
+          extensionHandle: "0:store:0",
+          extensionPoint: FLOWSCRIPTER_DATASTORE,
+          factory: factory(),
+        },
+      ]),
+    });
+    await manager.refresh();
+    expect(manager.list()).toMatchObject([{ handle: "store", status: "registered" }]);
   });
 
   test("main entry stays free of Bun and Node imports", async () => {
