@@ -36,9 +36,11 @@ export async function runScenario(): Promise<ScenarioResult> {
     runtime.registerComponent("checksums", datastore, "datastore");
     datastore.add("added", new TextEncoder().encode("hello world"));
 
-    const registered = new Map(runtime.context.datastoreManager.getAll());
-    result.datastores = Array.from(registered.keys());
-    for await (const entry of registered.get("checksums")!.getAllDataEntries()) {
+    const { datastoreManager } = runtime.context;
+    result.datastores = (await Array.fromAsync(datastoreManager.getAll())).map(
+      ({ handle }) => handle,
+    );
+    for await (const entry of (await datastoreManager.get("checksums"))!.getAllDataEntries()) {
       const { name, crc32 } = entry as ChecksumEntry;
       result.entries.push({ name, crc32: (crc32 >>> 0).toString(16).padStart(8, "0") });
     }

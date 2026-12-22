@@ -16,6 +16,12 @@ export function createSessionManager(): InternalSessionManager {
       }
       sessions.set(handle, session);
     },
-    getAll: () => Array.from(sessions),
+    async *getAll() {
+      // The snapshot is taken when iteration starts, so adoption during iteration is safe
+      for (const handle of Array.from(sessions.keys())) {
+        yield { handle, kind: "session" };
+      }
+    },
+    get: async (handle) => sessions.get(handle),
   };
 }

@@ -83,13 +83,16 @@ describe("component plugin manager", () => {
     });
     await manager.load();
 
-    expect(Array.from(runtime.context.registry.getAllDatastores()).map(([h]) => h)).toEqual([
-      MEMORY_DATASTORE_HANDLE,
-      "@scope/store",
-    ]);
-    expect(Array.from(runtime.context.registry.getAllDataModels()).map(([h]) => h)).toEqual([
-      "model-plugin",
-    ]);
+    expect(
+      (await Array.fromAsync(runtime.context.registry.getAllDatastores())).map(
+        ({ handle }) => handle,
+      ),
+    ).toEqual([MEMORY_DATASTORE_HANDLE, "@scope/store"]);
+    expect(
+      (await Array.fromAsync(runtime.context.registry.getAllDataModels())).map(
+        ({ handle }) => handle,
+      ),
+    ).toEqual(["model-plugin"]);
     expect(datastore.create).toHaveBeenCalledWith(runtime.context, { size: 1 });
     expect(manager.list().map((c) => [c.handle, c.kind, c.status])).toEqual([
       ["@scope/store", "datastore", "registered"],
@@ -112,9 +115,11 @@ describe("component plugin manager", () => {
     });
     await manager.load();
     expect(manager.list().map((c) => c.handle)).toEqual(["both#datastore", "both#dataModel"]);
-    expect(Array.from(runtime.context.registry.getAllDataModels()).map(([h]) => h)).toEqual([
-      "both#dataModel",
-    ]);
+    expect(
+      (await Array.fromAsync(runtime.context.registry.getAllDataModels())).map(
+        ({ handle }) => handle,
+      ),
+    ).toEqual(["both#dataModel"]);
   });
 
   test("keeps a plugin ID containing ':' and falls back to an unparseable handle", async () => {
@@ -150,8 +155,25 @@ describe("component plugin manager", () => {
     expect(datastore.create).toHaveBeenCalledWith(runtime.context, { size: 9 });
   });
 
+  test("passes the component a copy of its config", async () => {
+    const defaultConfig = { size: 1 };
+    const runtime = createRuntime({ config: { components: { store: { size: 9 } } } });
+    const store = factory();
+    const model = factory(defaultConfig);
+    await createComponentPluginManager({
+      runtime,
+      pluginManager: stubPluginManager([
+        { extensionHandle: "0:store:0", extensionPoint: FLOWSCRIPTER_DATASTORE, factory: store },
+        { extensionHandle: "0:model:0", extensionPoint: FLOWSCRIPTER_DATA_MODEL, factory: model },
+      ]),
+    }).load();
+    expect(store.create.mock.calls[0]![1]).not.toBe(runtime.getComponentConfig("store"));
+    expect(model.create.mock.calls[0]![1]).toEqual(defaultConfig);
+    expect(model.create.mock.calls[0]![1]).not.toBe(defaultConfig);
+  });
+
   test("lists name, version and plugin data", async () => {
-    const pluginData = new Map([["pluginApiVersion", "^2.0.0"]]);
+    const pluginData = new Map([["pluginApiVersion", "^3.0.0"]]);
     const manager = createComponentPluginManager({
       runtime: createRuntime(),
       pluginManager: stubPluginManager([
@@ -247,9 +269,11 @@ describe("component plugin manager", () => {
       "Component failed to load, skipping",
     ]);
     expect(dispose).toHaveBeenCalledTimes(1);
-    expect(Array.from(runtime.context.registry.getAllDataModels()).map(([h]) => h)).toEqual([
-      "good",
-    ]);
+    expect(
+      (await Array.fromAsync(runtime.context.registry.getAllDataModels())).map(
+        ({ handle }) => handle,
+      ),
+    ).toEqual(["good"]);
   });
 
   test("logs a throwing dispose of a component that could not be registered", async () => {
@@ -401,7 +425,9 @@ describe("component plugin manager", () => {
       ["too-new", "incompatible"],
     ]);
     expect(added.create).toHaveBeenCalledTimes(1);
-    const handles = Array.from(runtime.context.registry.getAllDatastores()).map(([h]) => h);
+    const handles = (await Array.fromAsync(runtime.context.registry.getAllDatastores())).map(
+      ({ handle }) => handle,
+    );
     expect(handles).toContain("added");
     expect(handles).not.toContain("too-new");
   });

@@ -1,4 +1,6 @@
 import type {
+  ComponentHandle,
+  ComponentKind as HandleKind,
   DataModel,
   Datastore,
   DatastoreManager,
@@ -12,7 +14,8 @@ export function assertHandle(handle: unknown): asserts handle is string {
   }
 }
 
-export type ComponentKind = "datastore" | "dataModel";
+/** The kinds of component a runtime registers; sessions are adopted separately. */
+export type ComponentKind = Exclude<HandleKind, "session">;
 
 const KINDS: ReadonlyArray<ComponentKind> = ["datastore", "dataModel"];
 
@@ -30,17 +33,31 @@ export function createComponentRegistry(): ComponentRegistry {
   // Map preserves registration order; handles are unique across kinds
   const components = new Map<string, { kind: ComponentKind; component: FlowscripterComponent }>();
 
-  const select = <T>(kind: ComponentKind): Array<[string, T]> =>
-    Array.from(components, ([handle, entry]) => [handle, entry] as const)
-      .filter(([, entry]) => entry.kind === kind)
-      .map(([handle, entry]) => [handle, entry.component as T]);
+  // The snapshot is taken when iteration starts, so registration during iteration is safe
+  async function* handles(kind: ComponentKind): AsyncGenerator<ComponentHandle> {
+    const snapshot = Array.from(components).filter(([, entry]) => entry.kind === kind);
+    for (const [handle] of snapshot) {
+      yield { handle, kind };
+    }
+  }
+
+  // Resolving a handle locally returns the component object itself, with no proxy
+  const lookup = async <T>(kind: ComponentKind, handle: string): Promise<T | undefined> => {
+    const entry = components.get(handle);
+    return entry?.kind === kind ? (entry.component as T) : undefined;
+  };
 
   return {
     registry: {
-      getAllDatastores: () => select<Datastore>("datastore"),
-      getAllDataModels: () => select<DataModel>("dataModel"),
+      getAllDatastores: () => handles("datastore"),
+      getAllDataModels: () => handles("dataModel"),
+      getDatastore: (handle) => lookup<Datastore>("datastore", handle),
+      getDataModel: (handle) => lookup<DataModel>("dataModel", handle),
     },
-    datastoreManager: { getAll: () => select<Datastore>("datastore") },
+    datastoreManager: {
+      getAll: () => handles("datastore"),
+      get: (handle) => lookup<Datastore>("datastore", handle),
+    },
     register(handle, component, kind) {
       assertHandle(handle);
       if (!KINDS.includes(kind)) {

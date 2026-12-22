@@ -351,24 +351,26 @@ describe("isolation", () => {
 });
 
 describe("context", () => {
-  test("exposes in-memory services and runtime logger/output/reporting", () => {
+  test("exposes in-memory services and runtime logger/output/reporting", async () => {
     const onProgress = mock((_e: unknown) => {});
     const runtime = createRuntime({ onProgress });
     const context: RuntimeContext = runtime.context;
     expect(context.logger).toBe(runtime.logger);
     expect(context.output).toBe(runtime.output);
-    expect(Array.from(context.sessionManager.getAll())[0]?.[0]).toBe("default");
-    expect(Array.from(context.sessionManager.getAll())[0]?.[1]).toBe(context.session);
+    expect(await Array.fromAsync(context.sessionManager.getAll())).toEqual([
+      { handle: "default", kind: "session" },
+    ]);
+    expect(await context.sessionManager.get("default")).toBe(context.session);
     context.reportProgress({ id: "1", operation: "o", state: "start" });
     expect(onProgress).toHaveBeenCalledTimes(1);
     expect(runtime.context).toBe(context);
   });
 
-  test("adopts a supplied session as the default session", () => {
+  test("adopts a supplied session as the default session", async () => {
     const session = createMemorySession();
     const runtime = createRuntime({ session });
     expect(runtime.context.session).toBe(session);
-    expect(Array.from(runtime.context.sessionManager.getAll())).toEqual([["default", session]]);
+    expect(await runtime.context.sessionManager.get("default")).toBe(session);
   });
 });
 

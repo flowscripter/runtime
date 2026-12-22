@@ -9,7 +9,7 @@ import {
 } from "../index.ts";
 import { createSessionManager } from "../src/default-session-manager.ts";
 
-const entry = (): DataEntry => ({ model: { config: undefined } });
+const entry = (): DataEntry => ({ modelHandle: "model" });
 
 async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
   const out: T[] = [];
@@ -84,54 +84,96 @@ describe("memory datastore", () => {
 });
 
 describe("SessionManager", () => {
-  test("default session and built-in datastore handles", () => {
+  test("default session and built-in datastore handles", async () => {
     const { registry, datastoreManager, sessionManager } = createRuntime().context;
-    expect(Array.from(sessionManager.getAll()).map(([h]) => h)).toEqual([DEFAULT_SESSION_HANDLE]);
-    expect(Array.from(registry.getAllDatastores()).map(([h]) => h)).toEqual([
+    expect((await Array.fromAsync(sessionManager.getAll())).map(({ handle }) => handle)).toEqual([
+      DEFAULT_SESSION_HANDLE,
+    ]);
+    expect(
+      (await Array.fromAsync(registry.getAllDatastores())).map(({ handle }) => handle),
+    ).toEqual([MEMORY_DATASTORE_HANDLE]);
+    expect((await Array.fromAsync(datastoreManager.getAll())).map(({ handle }) => handle)).toEqual([
       MEMORY_DATASTORE_HANDLE,
     ]);
-    expect(Array.from(datastoreManager.getAll()).map(([h]) => h)).toEqual([
-      MEMORY_DATASTORE_HANDLE,
-    ]);
-    expect(Array.from(registry.getAllDataModels())).toEqual([]);
+    expect(await Array.fromAsync(registry.getAllDataModels())).toEqual([]);
   });
 
-  test("public session manager exposes only getAll", () => {
+  test("public session manager exposes only getAll and get", () => {
     const { sessionManager } = createRuntime().context;
     expect("create" in sessionManager).toBe(false);
     expect("remove" in sessionManager).toBe(false);
   });
 
-  test("adopt rejects duplicate and empty handles", () => {
+  test("adopt rejects duplicate and empty handles", async () => {
     const manager = createSessionManager();
     manager.adopt("a", createMemorySession());
     expect(() => manager.adopt("a", createMemorySession())).toThrow(/already exists/);
     expect(() => manager.adopt("", createMemorySession())).toThrow(TypeError);
-    expect(Array.from(manager.getAll()).map(([h]) => h)).toEqual(["a"]);
+    expect((await Array.fromAsync(manager.getAll())).map(({ handle }) => handle)).toEqual(["a"]);
   });
 
-  test("getAll returns a snapshot", () => {
+  test("getAll yields session handles and get resolves them", async () => {
     const manager = createSessionManager();
-    const before = manager.getAll();
-    manager.adopt("x", createMemorySession());
-    expect(Array.from(before)).toHaveLength(0);
-    expect(Array.from(manager.getAll())).toHaveLength(1);
+    const session = createMemorySession();
+    manager.adopt("x", session);
+    expect(await Array.fromAsync(manager.getAll())).toEqual([{ handle: "x", kind: "session" }]);
+    expect(await manager.get("x")).toBe(session);
+    expect(await manager.get("missing")).toBeUndefined();
+  });
+
+  test("getAll snapshots when iteration starts", async () => {
+    const manager = createSessionManager();
+    manager.adopt("a", createMemorySession());
+    const seen: string[] = [];
+    for await (const { handle } of manager.getAll()) {
+      seen.push(handle);
+      if (handle === "a") manager.adopt("b", createMemorySession());
+    }
+    expect(seen).toEqual(["a"]);
+    expect(await Array.fromAsync(manager.getAll())).toHaveLength(2);
   });
 });
 
 describe("registerComponent", () => {
-  test("registers by kind as [handle, component] snapshots", () => {
+  test("lists handles by kind and resolves them to the component objects", async () => {
     const runtime = createRuntime();
     const store = createMemoryDatastore();
     const model: FlowscripterComponent = { config: {} };
     runtime.registerComponent("ds", store, "datastore");
     runtime.registerComponent("dm", model, "dataModel");
     const { registry, datastoreManager } = runtime.context;
-    const snapshot = registry.getAllDatastores();
     runtime.registerComponent("ds2", createMemoryDatastore(), "datastore");
-    expect(Array.from(snapshot).map(([h]) => h)).toEqual(["memory", "ds"]);
-    expect(Array.from(datastoreManager.getAll()).map(([h]) => h)).toEqual(["memory", "ds", "ds2"]);
-    expect(Array.from(registry.getAllDataModels())).toEqual([["dm", model]]);
+    expect((await Array.fromAsync(datastoreManager.getAll())).map(({ handle }) => handle)).toEqual([
+      "memory",
+      "ds",
+      "ds2",
+    ]);
+    expect(await Array.fromAsync(registry.getAllDataModels())).toEqual([
+      { handle: "dm", kind: "dataModel" },
+    ]);
+    expect(await registry.getDatastore("ds")).toBe(store);
+    expect(await datastoreManager.get("ds")).toBe(store);
+    expect(await registry.getDataModel("dm")).toBe(model);
+    // a handle of the other kind, or an unknown one, resolves to undefined
+    expect(await registry.getDatastore("dm")).toBeUndefined();
+    expect(await registry.getDataModel("ds")).toBeUndefined();
+    expect(await datastoreManager.get("missing")).toBeUndefined();
+  });
+
+  test("listing snapshots when iteration starts", async () => {
+    const runtime = createRuntime();
+    const seen: string[] = [];
+    for await (const { handle } of runtime.context.registry.getAllDatastores()) {
+      seen.push(handle);
+      if (handle === "memory")
+        runtime.registerComponent("ds", createMemoryDatastore(), "datastore");
+    }
+    expect(seen).toEqual(["memory"]);
+  });
+
+  test("handles are structured-cloneable", async () => {
+    const handles = await Array.fromAsync(createRuntime().context.registry.getAllDatastores());
+    expect(structuredClone(handles)).toEqual(handles);
   });
 
   test("rejects duplicate, empty handles and unknown kinds", () => {
@@ -149,12 +191,12 @@ describe("registerComponent", () => {
 
   test("unregister calls dispose and reports unknown handles", async () => {
     const runtime = createRuntime();
-    const dispose = mock(() => {});
+    const dispose = mock(async () => {});
     runtime.registerComponent("a", { config: 1, dispose }, "dataModel");
     expect(await runtime.unregisterComponent("a")).toBe(true);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(await runtime.unregisterComponent("a")).toBe(false);
-    expect(Array.from(runtime.context.registry.getAllDataModels())).toEqual([]);
+    expect(await Array.fromAsync(runtime.context.registry.getAllDataModels())).toEqual([]);
     runtime.registerComponent("a", { config: 1 }, "dataModel");
   });
 
@@ -183,7 +225,11 @@ describe("dispose with components", () => {
     const runtime = createRuntime({ logger });
     const order: string[] = [];
     const boom = new Error("boom");
-    runtime.registerComponent("a", { config: 1, dispose: () => void order.push("a") }, "dataModel");
+    runtime.registerComponent(
+      "a",
+      { config: 1, dispose: async () => void order.push("a") },
+      "dataModel",
+    );
     runtime.registerComponent(
       "b",
       {
@@ -215,7 +261,7 @@ describe("dispose with components", () => {
   });
 
   test("further registration throws, dispose is idempotent", async () => {
-    const dispose = mock(() => {});
+    const dispose = mock(async () => {});
     const runtime = createRuntime();
     runtime.registerComponent("a", { config: 1, dispose }, "dataModel");
     const first = runtime.dispose();
@@ -245,8 +291,8 @@ describe("isolation of components", () => {
     const b = createRuntime();
     a.registerComponent("x", { config: 1 }, "dataModel");
     session.add(entry());
-    expect(Array.from(b.context.registry.getAllDataModels())).toEqual([]);
-    expect(Array.from(b.context.sessionManager.getAll())).toHaveLength(1);
+    expect(await Array.fromAsync(b.context.registry.getAllDataModels())).toEqual([]);
+    expect(await Array.fromAsync(b.context.sessionManager.getAll())).toHaveLength(1);
     expect(await collect(b.context.session.getAllDataEntries())).toEqual([]);
     expect(b.context.session).not.toBe(a.context.session);
     b.registerComponent("x", { config: 1 }, "dataModel");
