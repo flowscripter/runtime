@@ -25,6 +25,7 @@ export interface ChecksumDatastore extends Datastore {
   add(name: string, bytes: Uint8Array): number;
 }
 
+export const CHECKSUM_MODEL_HANDLE = "checksum-model";
 export const checksumModel: DataModel = { config: undefined };
 
 // Under Bun the file loader gives an absolute path and under a bundle a path relative to the
@@ -63,10 +64,14 @@ export const checksumFactory: ComponentFactory<ChecksumConfig, ChecksumDatastore
       async *getAllDataEntries(): AsyncGenerator<ChecksumEntry> {
         const count = store.len();
         for (let i = 0; i < count; i++) {
-          yield { model: checksumModel, name: store.name(i), crc32: store.checksum(i) };
+          yield {
+            modelHandle: CHECKSUM_MODEL_HANDLE,
+            name: store.name(i),
+            crc32: store.checksum(i),
+          };
         }
       },
-      dispose() {
+      async dispose() {
         if (!freed) store.free();
         freed = true;
       },

@@ -47,13 +47,13 @@
     "@flowscripter/dynamic-plugin-framework": "^2.4.0"
   },
   "devDependencies": {
-    "@flowscripter/plugin-api": "^2.2.2",
+    "@flowscripter/plugin-api": "^3.0.0",
     "@types/bun": "^1.5.0",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0"
   },
   "peerDependencies": {
-    "@flowscripter/plugin-api": "^2.1.0",
+    "@flowscripter/plugin-api": "^3.0.0",
     "typescript": "^7.1.2"
   },
   "typedocOptions": {

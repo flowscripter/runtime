@@ -88,9 +88,10 @@ Generate HTML API Documentation:
 - Failures in host supplied loggers, outputs, callbacks and listeners never propagate to the caller.
 - `runtime.context` is the [`RuntimeContext`](https://flowscripter.github.io/plugin-api/interfaces/RuntimeContext.html) passed to components. Each runtime owns in-memory defaults for the registry, datastore manager, session manager and session; nothing is shared between runtimes.
 - The built-in in-memory datastore has the handle `memory` and the session has the handle `default`. A `session` option is adopted as the `default` session. `createMemorySession()` returns an in-memory [`Session`](https://flowscripter.github.io/plugin-api/interfaces/Session.html) whose entries the host adds and removes with `add(entry)` and `remove(entry)`.
-- The context's [`SessionManager`](https://flowscripter.github.io/plugin-api/interfaces/SessionManager.html) only lists sessions; sessions are not created or removed through it.
+- The registry, datastore manager and session manager list components as [`ComponentHandle`](https://flowscripter.github.io/plugin-api/interfaces/ComponentHandle.html)s (`{ handle, kind }`) through async iterables, in registration order, from a snapshot taken when iteration starts. `registry.getDatastore(handle)`, `registry.getDataModel(handle)`, `datastoreManager.get(handle)` and `sessionManager.get(handle)` resolve a handle to the component object itself, with no proxy, or `undefined` for an unknown handle or one of another kind. Handles are structured-cloneable, so the same interfaces work across a Worker or process boundary (see [Worker Boundary Test](#worker-boundary-test)).
+- The context's [`SessionManager`](https://flowscripter.github.io/plugin-api/interfaces/SessionManager.html) only lists and resolves sessions; sessions are not created or removed through it.
 - `registerComponent(handle, component, kind)` (`kind` is `datastore` or `dataModel`) and `unregisterComponent(handle)` feed the registry. Handles must be non-empty and unique; duplicates throw.
-- `dispose()` returns a promise. Registered components are disposed in reverse registration order, errors from `dispose()` are logged and do not stop the others, then logging and output are silenced.
+- `dispose()` returns a promise. Registered components are disposed in reverse registration order, each component's async `dispose()` is awaited, errors from it are logged and do not stop the others, then logging and output are silenced.
 
 ### Component Plugins
 
@@ -98,7 +99,7 @@ A component plugin provides [`FLOWSCRIPTER_DATASTORE`](https://flowscripter.gith
 
 - `createComponentPluginManager({ runtime, pluginManager, pluginApiCheck? })` in the main entry is browser-safe and takes any dynamic-plugin-framework [`PluginManager`](https://flowscripter.github.io/dynamic-plugin-framework/interfaces/PluginManager.html). It imports nothing at runtime from `@flowscripter/plugin-api` or `@flowscripter/dynamic-plugin-framework`, so browser bundles don't pull them in.
 - `createNpmComponentPluginManager({ runtime, nodeModulesPath, remotes?, hostPluginApiVersion? })` in the Bun-only subpath `@flowscripter/runtime/npm` wraps an [`NpmPluginManager`](https://flowscripter.github.io/dynamic-plugin-framework/classes/NpmPluginManager.html) over `nodeModulesPath` (required, no default) with the `flowscripter-plugin` package.json namespace. Hosts pass the folder their command plugins are installed into. It registers the host's `@flowscripter/plugin-api` with [`registerSharedModules`](https://flowscripter.github.io/dynamic-plugin-framework/functions/registerSharedModules.html), so plugins built with it as an external get the host's single copy, and checks plugins against the host's plugin-api version (by default the version of the `@flowscripter/plugin-api` package the host resolves) using `Bun.semver.satisfies`.
-- `load()` registers the datastore extension point, then the data model one, and loads each discovered component in turn: it instantiates the factory, resolves the config as `runtime.getComponentConfig(handle) ?? factory.defaultConfig`, calls `create(runtime.context, config)` and registers the result with `runtime.registerComponent(handle, component, kind)`. Any failure, including a [`ComponentConfigError`](https://flowscripter.github.io/plugin-api/classes/ComponentConfigError.html) or a duplicate handle, is logged and that component is skipped; a component that was created but could not be registered is disposed. `load()` runs once; later calls return the same promise.
+- `load()` registers the datastore extension point, then the data model one, and loads each discovered component in turn: it instantiates the factory, resolves the config as `runtime.getComponentConfig(handle) ?? factory.defaultConfig`, calls `create(runtime.context, config)` with a structured clone of that config, so the component holds a snapshot that later config updates don't change, and registers the result with `runtime.registerComponent(handle, component, kind)`. Any failure, including a [`ComponentConfigError`](https://flowscripter.github.io/plugin-api/classes/ComponentConfigError.html) or a duplicate handle, is logged and that component is skipped; a component that was created but could not be registered is disposed. `load()` runs once; later calls return the same promise.
 - The handle, which is also the key in `config.components`, is the plugin ID (the npm package name) when the plugin has one component extension, and `<pluginId>#datastore` or `<pluginId>#dataModel` when it has more than one. A framework handle that isn't `<repositoryIndex>:<pluginId>:<extensionId>` is used as is.
 - With `pluginApiCheck: { hostPluginApiVersion, satisfies }`, each discovered component's `pluginData.pluginApiVersion` range must be satisfied by the host's plugin-api version. A plugin that fails, or declares no range, is warned about once, listed as `incompatible` with the reason, and never instantiated. [`checkPluginApiCompatibility`](https://flowscripter.github.io/runtime/functions/checkPluginApiCompatibility.html) is the same check, for hosts to use on a remote descriptor's `pluginData` before installing.
 - `refresh()` calls the plugin manager's `refresh()` (after `load()`, which it calls if needed) and registers the components of plugins added since, with the same handles, config and compatibility rules. Refreshing again registers nothing twice. Plugins that were upgraded or removed are not reloaded; the host must restart.
@@ -140,16 +141,20 @@ classDiagram
     }
     class Registry {
         <<interface>>
-        +getAllDatastores()
-        +getAllDataModels()
+        +getAllDatastores() AsyncIterable~ComponentHandle~
+        +getAllDataModels() AsyncIterable~ComponentHandle~
+        +getDatastore(handle) Promise~Datastore~
+        +getDataModel(handle) Promise~DataModel~
     }
     class DatastoreManager {
         <<interface>>
-        +getAll()
+        +getAll() AsyncIterable~ComponentHandle~
+        +get(handle) Promise~Datastore~
     }
     class SessionManager {
         <<interface>>
-        +getAll()
+        +getAll() AsyncIterable~ComponentHandle~
+        +get(handle) Promise~Session~
     }
     class InternalSessionManager {
         +adopt(handle, session)
@@ -166,7 +171,7 @@ classDiagram
     class FlowscripterComponent {
         <<interface>>
         +config
-        +dispose()
+        +dispose() Promise~void~
     }
     class Datastore {
         <<interface>>
@@ -198,6 +203,17 @@ classDiagram
     Datastore <|-- MemoryDatastore
     ComponentRegistry --> MemoryDatastore : memory
 ```
+
+### Worker Boundary Test
+
+`tests/worker_test.ts` runs one component plugin, built only against `@flowscripter/plugin-api`, twice: in-process with `runtime.context`, and inside a Bun `Worker`, and checks both give the same results. The plugin looks up datastores and data models through the registry, reads a datastore's entries, logs (a lazy `debug` and an `error` whose `Error` cause has a circular cause chain) and writes output.
+
+The Worker side is test-only, under `tests/fixtures/worker/`; the runtime has no production Worker host.
+
+- `channel.ts` is a message channel. Calls are answered with a reply, `AsyncIterable` results are pulled one item per message, and `void` methods (logging, output, progress, metrics) are sent without a reply.
+- `proxy.ts` has `remoteContext`, the [`RuntimeContext`](https://flowscripter.github.io/plugin-api/interfaces/RuntimeContext.html) the plugin sees inside the Worker, and `serveContext`, which answers its calls on the host side from the real context. Components never cross: the host sends a copy of a component's config and the plugin addresses it by handle. The host reaches the plugin's datastore through `remoteDatastore` in the same way.
+- On the plugin side, a lazy `debug` message is evaluated before it is sent, and an `error` cause is reduced by `reduceCause` to `name`, `message`, `stack` and its reduced `cause`, ending at a cycle.
+- `host-worker.ts` is the Worker entry. It loads `plugin.ts` and creates its component with the remote context.
 
 ### API
 

@@ -109,7 +109,11 @@ export function createComponentPluginManager(
         throw new TypeError("Extension factory did not return a ComponentFactory");
       }
       const config = runtime.getComponentConfig(handle) ?? factory.defaultConfig;
-      component = (await factory.create(runtime.context, config)) as FlowscripterComponent;
+      // The component gets its own copy, a snapshot that later config updates do not change
+      component = (await factory.create(
+        runtime.context,
+        structuredClone(config),
+      )) as FlowscripterComponent;
       runtime.registerComponent(handle, component, kind);
       return undefined;
     } catch (cause) {

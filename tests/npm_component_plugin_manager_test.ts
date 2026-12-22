@@ -29,7 +29,7 @@ beforeAll(async () => {
   nodeModulesPath = await mkdtemp(join(tmpdir(), "runtime-npm-components-"));
   await writePlugin(
     "@test/store",
-    { extensionPoints: ["FLOWSCRIPTER_DATASTORE"], pluginData: { pluginApiVersion: "^2.0.0" } },
+    { extensionPoints: ["FLOWSCRIPTER_DATASTORE"], pluginData: { pluginApiVersion: "^3.0.0" } },
     `export default {
   extensionDescriptors: [{
     extensionPoint: "FLOWSCRIPTER_DATASTORE",
@@ -85,11 +85,9 @@ describe("npm component plugin manager", () => {
         .list()
         .find((c) => c.handle === "@test/store")!
         .pluginData?.get("pluginApiVersion"),
-    ).toBe("^2.0.0");
-    const store = Array.from(runtime.context.registry.getAllDatastores()).find(
-      ([h]) => h === "@test/store",
-    );
-    expect(store?.[1].config).toEqual({ size: 5 });
+    ).toBe("^3.0.0");
+    const store = await runtime.context.registry.getDatastore("@test/store");
+    expect(store?.config).toEqual({ size: 5 });
   });
 
   test("leaves out a plugin built for another plugin-api version", async () => {
@@ -126,7 +124,7 @@ describe("npm component plugin manager", () => {
           main: "index.js",
           "flowscripter-plugin": {
             extensionPoints: ["FLOWSCRIPTER_DATASTORE"],
-            pluginData: { pluginApiVersion: "^2.0.0" },
+            pluginData: { pluginApiVersion: "^3.0.0" },
           },
         }),
       );
@@ -147,9 +145,9 @@ export default {
       await manager.refresh();
 
       expect(manager.list()).toMatchObject([{ handle: "@test/added", status: "registered" }]);
-      const added = Array.from(runtime.context.registry.getAllDatastores()).find(
-        ([h]) => h === "@test/added",
-      )?.[1] as unknown as { errorType: unknown };
+      const added = (await runtime.context.registry.getDatastore("@test/added")) as unknown as {
+        errorType: unknown;
+      };
       expect(added.errorType).toBe(ComponentConfigError);
     } finally {
       await rm(folder, { recursive: true, force: true });
