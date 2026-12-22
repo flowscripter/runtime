@@ -1,4 +1,7 @@
-import type { ExtensionInfo, PluginManager } from "@flowscripter/dynamic-plugin-framework";
+import type {
+  ExtensionInfo,
+  PluginManager,
+} from "@flowscripter/dynamic-plugin-framework";
 import type {
   COMPONENT_NAME_KEY,
   COMPONENT_VERSION_KEY,
@@ -14,8 +17,10 @@ import type { Runtime } from "./runtime.ts";
 
 // Value imports from @flowscripter/plugin-api would pull its CLI dependencies into browser
 // bundles. The `typeof` annotations make the typecheck fail if these drift from plugin-api.
-const DATASTORE_EXTENSION_POINT: typeof FLOWSCRIPTER_DATASTORE = "FLOWSCRIPTER_DATASTORE";
-const DATA_MODEL_EXTENSION_POINT: typeof FLOWSCRIPTER_DATA_MODEL = "FLOWSCRIPTER_DATA_MODEL";
+const DATASTORE_EXTENSION_POINT: typeof FLOWSCRIPTER_DATASTORE =
+  "FLOWSCRIPTER_DATASTORE";
+const DATA_MODEL_EXTENSION_POINT: typeof FLOWSCRIPTER_DATA_MODEL =
+  "FLOWSCRIPTER_DATA_MODEL";
 const NAME_KEY: typeof COMPONENT_NAME_KEY = "componentName";
 const VERSION_KEY: typeof COMPONENT_VERSION_KEY = "componentVersion";
 
@@ -78,10 +83,14 @@ export interface ComponentPluginManager {
 function pluginIdOf(extensionHandle: string): string {
   const first = extensionHandle.indexOf(":");
   const last = extensionHandle.lastIndexOf(":");
-  return first >= 0 && last > first + 1 ? extensionHandle.slice(first + 1, last) : extensionHandle;
+  return first >= 0 && last > first + 1
+    ? extensionHandle.slice(first + 1, last)
+    : extensionHandle;
 }
 
-function isComponentFactory(value: unknown): value is ComponentFactory<unknown, unknown> {
+function isComponentFactory(
+  value: unknown,
+): value is ComponentFactory<unknown, unknown> {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -104,11 +113,16 @@ export function createComponentPluginManager(
   ): Promise<string | undefined> => {
     let component: FlowscripterComponent | undefined;
     try {
-      const factory = await pluginManager.instantiate(extension.extensionHandle);
+      const factory = await pluginManager.instantiate(
+        extension.extensionHandle,
+      );
       if (!isComponentFactory(factory)) {
-        throw new TypeError("Extension factory did not return a ComponentFactory");
+        throw new TypeError(
+          "Extension factory did not return a ComponentFactory",
+        );
       }
-      const config = runtime.getComponentConfig(handle) ?? factory.defaultConfig;
+      const config =
+        runtime.getComponentConfig(handle) ?? factory.defaultConfig;
       // The component gets its own copy, a snapshot that later config updates do not change
       component = (await factory.create(
         runtime.context,
@@ -118,9 +132,12 @@ export function createComponentPluginManager(
       return undefined;
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause);
-      const configError = cause instanceof Error && cause.name === "ComponentConfigError";
+      const configError =
+        cause instanceof Error && cause.name === "ComponentConfigError";
       logger.error(
-        configError ? "Invalid component config, skipping" : "Component failed to load, skipping",
+        configError
+          ? "Invalid component config, skipping"
+          : "Component failed to load, skipping",
         { handle, kind, reason },
         cause,
       );
@@ -136,7 +153,10 @@ export function createComponentPluginManager(
   const seen = new Set<string>();
   const warnedPlugins = new Set<string>();
 
-  const incompatibility = (pluginId: string, extension: ExtensionInfo): string | undefined => {
+  const incompatibility = (
+    pluginId: string,
+    extension: ExtensionInfo,
+  ): string | undefined => {
     const check = options.pluginApiCheck;
     if (check === undefined) {
       return undefined;
@@ -151,7 +171,10 @@ export function createComponentPluginManager(
     }
     if (!warnedPlugins.has(pluginId)) {
       warnedPlugins.add(pluginId);
-      logger.warn("Incompatible plugin, skipping", { pluginId, reason: result.reason ?? "" });
+      logger.warn("Incompatible plugin, skipping", {
+        pluginId,
+        reason: result.reason ?? "",
+      });
     }
     return result.reason;
   };
@@ -159,7 +182,9 @@ export function createComponentPluginManager(
   const loadNew = async () => {
     const discovered: Array<[ComponentKind, ExtensionInfo]> = [];
     for (const [extensionPoint, kind] of EXTENSION_POINTS) {
-      for (const extension of await pluginManager.getRegisteredExtensions(extensionPoint)) {
+      for (const extension of await pluginManager.getRegisteredExtensions(
+        extensionPoint,
+      )) {
         if (!seen.has(extension.extensionHandle)) {
           seen.add(extension.extensionHandle);
           discovered.push([kind, extension]);
@@ -175,7 +200,8 @@ export function createComponentPluginManager(
 
     for (const [kind, extension] of discovered) {
       const pluginId = pluginIdOf(extension.extensionHandle);
-      const handle = perPlugin.get(pluginId)! > 1 ? `${pluginId}#${kind}` : pluginId;
+      const handle =
+        perPlugin.get(pluginId)! > 1 ? `${pluginId}#${kind}` : pluginId;
       const incompatible = incompatibility(pluginId, extension);
       const reason = incompatible ?? (await loadOne(handle, kind, extension));
       let status: ComponentStatus = "registered";

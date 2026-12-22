@@ -28,7 +28,9 @@ if (!build.success) {
   process.exit(1);
 }
 for (const output of build.outputs) {
-  console.log(`bundle: ${output.path.slice(outdir.length + 1)} ${output.size} bytes`);
+  console.log(
+    `bundle: ${output.path.slice(outdir.length + 1)} ${output.size} bytes`,
+  );
 }
 
 const CSP: Record<string, string> = {
@@ -40,10 +42,16 @@ const server = Bun.serve({
   port: 0,
   async fetch(request) {
     const url = new URL(request.url);
-    const file = Bun.file(join(outdir, url.pathname === "/" ? "index.html" : url.pathname));
-    if (!(await file.exists())) return new Response("not found", { status: 404 });
+    const file = Bun.file(
+      join(outdir, url.pathname === "/" ? "index.html" : url.pathname),
+    );
+    if (!(await file.exists()))
+      return new Response("not found", { status: 404 });
     const csp = CSP[url.searchParams.get("csp") ?? ""];
-    return new Response(file, csp ? { headers: { "Content-Security-Policy": csp } } : {});
+    return new Response(
+      file,
+      csp ? { headers: { "Content-Security-Policy": csp } } : {},
+    );
   },
 });
 
@@ -62,7 +70,9 @@ for (const [name, type, query] of runs) {
   try {
     browser = await type.launch();
   } catch (error) {
-    const reason = String(error).match(/Host system is missing dependencies/)?.[0];
+    const reason = String(error).match(
+      /Host system is missing dependencies/,
+    )?.[0];
     skipped.push(`${name}: ${reason ?? String(error).split("\n")[0]}`);
     continue;
   }
@@ -71,11 +81,14 @@ for (const [name, type, query] of runs) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(server.url.href + query);
-    await page.waitForFunction(() => "spikeResult" in globalThis, undefined, { timeout: 15_000 });
+    await page.waitForFunction(() => "spikeResult" in globalThis, undefined, {
+      timeout: 15_000,
+    });
     const result = (await page.evaluate(
       () => (globalThis as { spikeResult?: unknown }).spikeResult,
     )) as ScenarioResult;
-    if (errors.length > 0) result.error = [result.error, ...errors].filter(Boolean).join("; ");
+    if (errors.length > 0)
+      result.error = [result.error, ...errors].filter(Boolean).join("; ");
     results[name] = result;
     expectations[name] = !query.includes("strict");
     console.log(`${name} version ${browser.version()}`);

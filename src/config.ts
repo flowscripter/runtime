@@ -1,6 +1,12 @@
 import type { LogLevel } from "@flowscripter/plugin-api";
 
-export const LOG_LEVELS: ReadonlyArray<LogLevel> = ["debug", "info", "warn", "error", "silent"];
+export const LOG_LEVELS: ReadonlyArray<LogLevel> = [
+  "debug",
+  "info",
+  "warn",
+  "error",
+  "silent",
+];
 
 const KNOWN_KEYS = ["logLevel", "components"];
 
@@ -23,8 +29,16 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-function copyAndFreeze(value: unknown, path: string, ancestors: unknown[]): unknown {
-  if (value === null || typeof value === "string" || typeof value === "boolean") {
+function copyAndFreeze(
+  value: unknown,
+  path: string,
+  ancestors: unknown[],
+): unknown {
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "boolean"
+  ) {
     return value;
   }
   if (typeof value === "number") {
@@ -40,7 +54,9 @@ function copyAndFreeze(value: unknown, path: string, ancestors: unknown[]): unkn
     ancestors.push(value);
     let copy: unknown;
     if (Array.isArray(value)) {
-      copy = value.map((item, i) => copyAndFreeze(item, `${path}[${i}]`, ancestors));
+      copy = value.map((item, i) =>
+        copyAndFreeze(item, `${path}[${i}]`, ancestors),
+      );
     } else {
       const obj: Record<string, unknown> = {};
       for (const key of Object.keys(value)) {
@@ -51,7 +67,9 @@ function copyAndFreeze(value: unknown, path: string, ancestors: unknown[]): unkn
     ancestors.pop();
     return Object.freeze(copy);
   }
-  throw new TypeError(`Config value at ${path} must be plain data (got ${typeof value})`);
+  throw new TypeError(
+    `Config value at ${path} must be plain data (got ${typeof value})`,
+  );
 }
 
 /**
@@ -72,16 +90,26 @@ export function resolveConfig(input: unknown): ResolvedConfig {
     );
   }
   if (components !== undefined && !isPlainObject(components)) {
-    throw new TypeError("Runtime config 'components' must be a plain object keyed by handle");
+    throw new TypeError(
+      "Runtime config 'components' must be a plain object keyed by handle",
+    );
   }
-  const config: { logLevel?: LogLevel; components?: Readonly<Record<string, unknown>> } = {};
+  const config: {
+    logLevel?: LogLevel;
+    components?: Readonly<Record<string, unknown>>;
+  } = {};
   if (logLevel !== undefined) {
     config.logLevel = logLevel as LogLevel;
   }
   if (components !== undefined) {
-    config.components = copyAndFreeze(components, "components", []) as Record<string, unknown>;
+    config.components = copyAndFreeze(components, "components", []) as Record<
+      string,
+      unknown
+    >;
   }
-  const unknownKeys = Object.keys(input).filter((key) => !KNOWN_KEYS.includes(key));
+  const unknownKeys = Object.keys(input).filter(
+    (key) => !KNOWN_KEYS.includes(key),
+  );
   return { config: Object.freeze(config), unknownKeys };
 }
 
@@ -90,7 +118,11 @@ export function deepEqual(a: unknown, b: unknown): boolean {
     return true;
   }
   if (Array.isArray(a)) {
-    return Array.isArray(b) && a.length === b.length && a.every((item, i) => deepEqual(item, b[i]));
+    return (
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, i) => deepEqual(item, b[i]))
+    );
   }
   if (isPlainObject(a) && isPlainObject(b)) {
     const keys = Object.keys(a);

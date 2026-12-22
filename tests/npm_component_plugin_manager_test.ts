@@ -29,7 +29,10 @@ beforeAll(async () => {
   nodeModulesPath = await mkdtemp(join(tmpdir(), "runtime-npm-components-"));
   await writePlugin(
     "@test/store",
-    { extensionPoints: ["FLOWSCRIPTER_DATASTORE"], pluginData: { pluginApiVersion: "^3.0.0" } },
+    {
+      extensionPoints: ["FLOWSCRIPTER_DATASTORE"],
+      pluginData: { pluginApiVersion: "^3.0.0" },
+    },
     `export default {
   extensionDescriptors: [{
     extensionPoint: "FLOWSCRIPTER_DATASTORE",
@@ -44,7 +47,10 @@ beforeAll(async () => {
   );
   await writePlugin(
     "@test/old-store",
-    { extensionPoints: ["FLOWSCRIPTER_DATASTORE"], pluginData: { pluginApiVersion: "^1.0.0" } },
+    {
+      extensionPoints: ["FLOWSCRIPTER_DATASTORE"],
+      pluginData: { pluginApiVersion: "^1.0.0" },
+    },
     `export default {
   extensionDescriptors: [{
     extensionPoint: "FLOWSCRIPTER_DATASTORE",
@@ -67,11 +73,18 @@ afterAll(async () => {
 
 describe("npm component plugin manager", () => {
   test("loads component plugins installed in nodeModulesPath", async () => {
-    const runtime = createRuntime({ config: { components: { "@test/store": { size: 5 } } } });
-    const manager = createNpmComponentPluginManager({ runtime, nodeModulesPath });
+    const runtime = createRuntime({
+      config: { components: { "@test/store": { size: 5 } } },
+    });
+    const manager = createNpmComponentPluginManager({
+      runtime,
+      nodeModulesPath,
+    });
     await manager.load();
 
-    expect(manager.list().filter((c) => c.status !== "incompatible")).toMatchObject([
+    expect(
+      manager.list().filter((c) => c.status !== "incompatible"),
+    ).toMatchObject([
       {
         handle: "@test/store",
         kind: "datastore",
@@ -98,7 +111,9 @@ describe("npm component plugin manager", () => {
     });
     await manager.load();
 
-    expect(manager.list().find((c) => c.handle === "@test/old-store")).toMatchObject({
+    expect(
+      manager.list().find((c) => c.handle === "@test/old-store"),
+    ).toMatchObject({
       status: "incompatible",
       reason: `the plugin needs plugin-api ^1.0.0, the host has ${pluginApiPackage.version}`,
     });
@@ -109,7 +124,10 @@ describe("npm component plugin manager", () => {
     const folder = await mkdtemp(join(tmpdir(), "runtime-npm-refresh-"));
     try {
       const runtime = createRuntime();
-      const manager = createNpmComponentPluginManager({ runtime, nodeModulesPath: folder });
+      const manager = createNpmComponentPluginManager({
+        runtime,
+        nodeModulesPath: folder,
+      });
       await manager.load();
       expect(manager.list()).toEqual([]);
 
@@ -144,8 +162,12 @@ export default {
       );
       await manager.refresh();
 
-      expect(manager.list()).toMatchObject([{ handle: "@test/added", status: "registered" }]);
-      const added = (await runtime.context.registry.getDatastore("@test/added")) as unknown as {
+      expect(manager.list()).toMatchObject([
+        { handle: "@test/added", status: "registered" },
+      ]);
+      const added = (await runtime.context.registry.getDatastore(
+        "@test/added",
+      )) as unknown as {
         errorType: unknown;
       };
       expect(added.errorType).toBe(ComponentConfigError);
@@ -155,7 +177,10 @@ export default {
   });
 
   test("install refuses an incompatible plugin before installing", async () => {
-    const manager = createNpmComponentPluginManager({ runtime: createRuntime(), nodeModulesPath });
+    const manager = createNpmComponentPluginManager({
+      runtime: createRuntime(),
+      nodeModulesPath,
+    });
     const descriptor = {
       pluginId: "@test/future",
       name: "@test/future",
@@ -184,7 +209,10 @@ export default {
 
   test("requires nodeModulesPath", () => {
     expect(() =>
-      createNpmComponentPluginManager({ runtime: createRuntime(), nodeModulesPath: "" }),
+      createNpmComponentPluginManager({
+        runtime: createRuntime(),
+        nodeModulesPath: "",
+      }),
     ).toThrow("nodeModulesPath must be a non-empty string");
   });
 });

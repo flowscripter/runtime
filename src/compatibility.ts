@@ -29,7 +29,10 @@ export function checkPluginApiCompatibility(
 ): PluginApiCompatibility {
   const range = pluginData?.get(API_VERSION_KEY);
   if (range === undefined || range.length === 0) {
-    return { compatible: false, reason: `the plugin declares no ${API_VERSION_KEY}` };
+    return {
+      compatible: false,
+      reason: `the plugin declares no ${API_VERSION_KEY}`,
+    };
   }
   if (satisfies(hostPluginApiVersion, range)) {
     return { compatible: true, range };

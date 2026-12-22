@@ -55,4 +55,7 @@ const datastoreFactory: ComponentFactory<SummaryConfig, Datastore> = {
   },
 };
 
-export default createComponentPlugin({ datastoreFactory, componentName: "Worker Test Summary" });
+export default createComponentPlugin({
+  datastoreFactory,
+  componentName: "Worker Test Summary",
+});

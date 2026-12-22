@@ -133,7 +133,13 @@ describe("progress and metrics", () => {
     const onProgress = mock((_e: unknown) => {});
     const onMetric = mock((_e: unknown) => {});
     const runtime = createRuntime({ onProgress, onMetric });
-    const p = { id: "1", operation: "op", state: "update", current: 1, total: 2 } as const;
+    const p = {
+      id: "1",
+      operation: "op",
+      state: "update",
+      current: 1,
+      total: 2,
+    } as const;
     const m = { name: "n", value: 3, unit: "ms", tags: { a: "b" } };
     runtime.reportProgress(p);
     runtime.reportMetric(m);
@@ -147,8 +153,14 @@ describe("progress and metrics", () => {
     const throwing = () => {
       throw err;
     };
-    const runtime = createRuntime({ logger, onProgress: throwing, onMetric: throwing });
-    expect(() => runtime.reportProgress({ id: "1", operation: "o", state: "end" })).not.toThrow();
+    const runtime = createRuntime({
+      logger,
+      onProgress: throwing,
+      onMetric: throwing,
+    });
+    expect(() =>
+      runtime.reportProgress({ id: "1", operation: "o", state: "end" }),
+    ).not.toThrow();
     expect(() => runtime.reportMetric({ name: "n", value: 1 })).not.toThrow();
     expect(logger.error).toHaveBeenCalledTimes(2);
     expect(logger.error.mock.calls[0]![2]).toBe(err);
@@ -173,14 +185,27 @@ describe("config", () => {
   });
 
   test("invalid logLevel throws TypeError naming allowed values", () => {
-    expect(() => createRuntime({ config: { logLevel: "loud" as never } })).toThrow(TypeError);
-    expect(() => createRuntime({ config: { logLevel: "loud" as never } })).toThrow(/silent/);
+    expect(() =>
+      createRuntime({ config: { logLevel: "loud" as never } }),
+    ).toThrow(TypeError);
+    expect(() =>
+      createRuntime({ config: { logLevel: "loud" as never } }),
+    ).toThrow(/silent/);
   });
 
   test("non-plain component values are rejected", () => {
     class C {}
-    for (const bad of [() => {}, new C(), new Date(), undefined, Number.NaN, 1n]) {
-      expect(() => createRuntime({ config: { components: { a: bad } } })).toThrow(TypeError);
+    for (const bad of [
+      () => {},
+      new C(),
+      new Date(),
+      undefined,
+      Number.NaN,
+      1n,
+    ]) {
+      expect(() =>
+        createRuntime({ config: { components: { a: bad } } }),
+      ).toThrow(TypeError);
     }
   });
 
@@ -193,12 +218,16 @@ describe("config", () => {
   test("circular component values are rejected", () => {
     const a: Record<string, unknown> = {};
     a.self = a;
-    expect(() => createRuntime({ config: { components: { a } } })).toThrow(/circular/);
+    expect(() => createRuntime({ config: { components: { a } } })).toThrow(
+      /circular/,
+    );
   });
 
   test("non-object config is rejected", () => {
     expect(() => createRuntime({ config: [] as never })).toThrow(TypeError);
-    expect(() => createRuntime({ config: { components: [] as never } })).toThrow(TypeError);
+    expect(() =>
+      createRuntime({ config: { components: [] as never } }),
+    ).toThrow(TypeError);
   });
 
   test("unknown keys produce exactly one warning and are dropped", () => {
@@ -217,7 +246,9 @@ describe("config", () => {
 
 describe("updateConfig", () => {
   test("full replacement; listeners receive next and prev", () => {
-    const runtime = createRuntime({ config: { logLevel: "debug", components: { a: 1 } } });
+    const runtime = createRuntime({
+      config: { logLevel: "debug", components: { a: 1 } },
+    });
     const listener = mock((_n: unknown, _p: unknown) => {});
     runtime.onConfigChange(listener);
     runtime.updateConfig({ components: { b: 2 } });
@@ -230,7 +261,9 @@ describe("updateConfig", () => {
   });
 
   test("no notification when nothing changed", () => {
-    const runtime = createRuntime({ config: { components: { a: { x: [1] } } } });
+    const runtime = createRuntime({
+      config: { components: { a: { x: [1] } } },
+    });
     const listener = mock(() => {});
     runtime.onConfigChange(listener);
     runtime.updateConfig({ components: { a: { x: [1] } } });
@@ -241,7 +274,9 @@ describe("updateConfig", () => {
     const runtime = createRuntime({ config: { logLevel: "warn" } });
     const listener = mock(() => {});
     runtime.onConfigChange(listener);
-    expect(() => runtime.updateConfig({ logLevel: "nope" as never })).toThrow(TypeError);
+    expect(() => runtime.updateConfig({ logLevel: "nope" as never })).toThrow(
+      TypeError,
+    );
     expect(runtime.getConfig()).toEqual({ logLevel: "warn" });
     expect(listener).not.toHaveBeenCalled();
   });
@@ -291,7 +326,10 @@ describe("updateConfig", () => {
       ["warn", undefined],
       ["error", "warn"],
     ]);
-    expect(late.mock.calls.map((c) => c[0])).toEqual([{ logLevel: "warn" }, { logLevel: "error" }]);
+    expect(late.mock.calls.map((c) => c[0])).toEqual([
+      { logLevel: "warn" },
+      { logLevel: "error" },
+    ]);
   });
 });
 
@@ -301,7 +339,12 @@ describe("dispose", () => {
     const write = mock((_v: unknown) => {});
     const onProgress = mock((_e: unknown) => {});
     const onMetric = mock((_e: unknown) => {});
-    const runtime = createRuntime({ logger, output: { write }, onProgress, onMetric });
+    const runtime = createRuntime({
+      logger,
+      output: { write },
+      onProgress,
+      onMetric,
+    });
     runtime.dispose();
     runtime.logger.error("e");
     runtime.output.write("o");
@@ -338,7 +381,10 @@ describe("isolation", () => {
   test("two runtimes do not share state", () => {
     const la = makeLogger();
     const lb = makeLogger();
-    const a = createRuntime({ logger: la, config: { logLevel: "debug", components: { x: 1 } } });
+    const a = createRuntime({
+      logger: la,
+      config: { logLevel: "debug", components: { x: 1 } },
+    });
     const b = createRuntime({ logger: lb });
     a.updateConfig({ logLevel: "silent" });
     b.logger.info("b");
