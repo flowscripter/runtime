@@ -1,10 +1,15 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { ComponentFactory, Datastore, StructuredValue } from "@flowscripter/plugin-api";
-import { createMemoryDatastore, createRuntime } from "../index.ts";
+import { createMemoryDatastore, createMemorySession, createRuntime } from "../index.ts";
 import { connect } from "./fixtures/worker/channel.ts";
 import plugin from "./fixtures/worker/plugin.ts";
 import type { SummaryConfig } from "./fixtures/worker/plugin.ts";
-import { reduceCause, remoteDatastore, serveContext } from "./fixtures/worker/proxy.ts";
+import {
+  reduceCause,
+  remoteContext,
+  remoteDatastore,
+  serveContext,
+} from "./fixtures/worker/proxy.ts";
 
 const CONFIG: SummaryConfig = { label: "worker-test" };
 
@@ -96,6 +101,34 @@ async function runInWorker() {
   }
 }
 
+// The same message protocol over a MessageChannel in this thread, so the proxy code the Worker runs
+// is also measured by coverage
+async function runOverChannel() {
+  const observed = setup();
+  const { port1, port2 } = new MessageChannel();
+  port1.start();
+  port2.start();
+  try {
+    let component: Datastore | undefined;
+    const pluginSide = connect(port2, (_target, _handle, method, args) =>
+      (component as unknown as Record<string, (...args: unknown[]) => unknown>)[method]!(...args),
+    );
+    const factory = (await plugin.extensionDescriptors[0]!.factory.create()) as ComponentFactory<
+      SummaryConfig,
+      Datastore
+    >;
+    const hostSide = connect(port1, serveContext(observed.runtime.context));
+    component = await factory.create(remoteContext(pluginSide), CONFIG);
+    const store = remoteDatastore(hostSide, "component", undefined, component.config);
+    return await observe(store, observed, async () => {
+      await hostSide.call("component", undefined, "getAllDataEntries", []);
+    });
+  } finally {
+    port1.close();
+    port2.close();
+  }
+}
+
 describe("component plugin behind a Worker boundary", () => {
   test("runs the same plugin in-process and in a Worker with the same results", async () => {
     const inProcess = await runInProcess();
@@ -126,6 +159,72 @@ describe("component plugin behind a Worker boundary", () => {
     ]);
     expect(inProcess.info.map(([message]) => message)).toEqual(["summarised", "disposed"]);
     expect(inWorker).toEqual(inProcess);
+    expect(await runOverChannel()).toEqual(inProcess);
+  });
+});
+
+describe("remote context over an in-thread channel", () => {
+  test("every RuntimeContext member reaches the host context", async () => {
+    const onProgress = mock((_e: unknown) => {});
+    const onMetric = mock((_e: unknown) => {});
+    const warn = mock((_m: string, _f?: unknown) => {});
+    const session = createMemorySession();
+    session.add({ modelHandle: "model" });
+    const runtime = createRuntime({
+      logger: { debug: () => {}, info: () => {}, warn, error: () => {} },
+      onProgress,
+      onMetric,
+      session,
+    });
+    const source = createMemoryDatastore();
+    source.add({ modelHandle: "model" });
+    runtime.registerComponent("source", source, "datastore");
+
+    const { port1, port2 } = new MessageChannel();
+    port1.start();
+    port2.start();
+    try {
+      connect(port1, serveContext(runtime.context));
+      const channel = connect(port2, () => {
+        throw new Error("the host makes no calls here");
+      });
+      const context = remoteContext(channel);
+
+      expect(await Array.fromAsync(context.datastoreManager.getAll())).toEqual([
+        { handle: "memory", kind: "datastore" },
+        { handle: "source", kind: "datastore" },
+      ]);
+      const store = await context.datastoreManager.get("source");
+      expect(await Array.fromAsync(store!.getAllDataEntries())).toEqual([{ modelHandle: "model" }]);
+      expect(await context.datastoreManager.get("missing")).toBeUndefined();
+      // the host's memory datastore has no dispose, so the call is rejected across the channel
+      await expect(store!.dispose!()).rejects.toThrow();
+
+      expect(await Array.fromAsync(context.sessionManager.getAll())).toEqual([
+        { handle: "default", kind: "session" },
+      ]);
+      const remote = await context.sessionManager.get("default");
+      expect(await Array.fromAsync(remote!.getAllDataEntries())).toEqual([
+        { modelHandle: "model" },
+      ]);
+      expect(await context.sessionManager.get("missing")).toBeUndefined();
+      expect(await Array.fromAsync(context.session.getAllDataEntries())).toEqual([
+        { modelHandle: "model" },
+      ]);
+
+      context.logger.warn("careful", { n: 1 });
+      context.reportProgress({ id: "1", operation: "o", state: "start" });
+      context.reportMetric({ name: "m", value: 1 });
+      await expect(channel.call("unknown", undefined, "x", [])).rejects.toThrow(
+        "Unknown target: unknown",
+      );
+      expect(warn).toHaveBeenCalledWith("careful", { n: 1 });
+      expect(onProgress).toHaveBeenCalledWith({ id: "1", operation: "o", state: "start" });
+      expect(onMetric).toHaveBeenCalledWith({ name: "m", value: 1 });
+    } finally {
+      port1.close();
+      port2.close();
+    }
   });
 });
 
