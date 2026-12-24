@@ -1,5 +1,8 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { ExtensionInfo, PluginManager } from "@flowscripter/dynamic-plugin-framework";
+import type {
+  ExtensionInfo,
+  PluginManager,
+} from "@flowscripter/dynamic-plugin-framework";
 import {
   COMPONENT_NAME_KEY,
   COMPONENT_VERSION_KEY,
@@ -9,7 +12,11 @@ import {
   PLUGIN_API_VERSION_KEY,
 } from "@flowscripter/plugin-api";
 import type { RuntimeContext } from "@flowscripter/plugin-api";
-import { createComponentPluginManager, createRuntime, MEMORY_DATASTORE_HANDLE } from "../index.ts";
+import {
+  createComponentPluginManager,
+  createRuntime,
+  MEMORY_DATASTORE_HANDLE,
+} from "../index.ts";
 
 interface StubExtension {
   extensionHandle: string;
@@ -26,7 +33,9 @@ function stubPluginManager(extensions: StubExtension[]) {
       registered.push(point);
     }),
     refresh: async () => {},
-    getRegisteredExtensions: async (point: string): Promise<ReadonlyArray<ExtensionInfo>> =>
+    getRegisteredExtensions: async (
+      point: string,
+    ): Promise<ReadonlyArray<ExtensionInfo>> =>
       extensions
         .filter((e) => e.extensionPoint === point && registered.includes(point))
         .map(({ extensionHandle, extensionData, pluginData }) => ({
@@ -48,7 +57,9 @@ function component(config: unknown, dispose?: () => void) {
 }
 
 function factory(defaultConfig?: unknown) {
-  const create = mock(async (_context: RuntimeContext, config: unknown) => component(config));
+  const create = mock(async (_context: RuntimeContext, config: unknown) =>
+    component(config),
+  );
   return { defaultConfig, create };
 }
 
@@ -110,11 +121,18 @@ describe("component plugin manager", () => {
           extensionPoint: FLOWSCRIPTER_DATA_MODEL,
           factory: factory(),
         },
-        { extensionHandle: "0:both:1", extensionPoint: FLOWSCRIPTER_DATASTORE, factory: factory() },
+        {
+          extensionHandle: "0:both:1",
+          extensionPoint: FLOWSCRIPTER_DATASTORE,
+          factory: factory(),
+        },
       ]),
     });
     await manager.load();
-    expect(manager.list().map((c) => c.handle)).toEqual(["both#datastore", "both#dataModel"]);
+    expect(manager.list().map((c) => c.handle)).toEqual([
+      "both#datastore",
+      "both#dataModel",
+    ]);
     expect(
       (await Array.fromAsync(runtime.context.registry.getAllDataModels())).map(
         ({ handle }) => handle,
@@ -132,15 +150,24 @@ describe("component plugin manager", () => {
           extensionPoint: FLOWSCRIPTER_DATASTORE,
           factory: factory(),
         },
-        { extensionHandle: "opaque", extensionPoint: FLOWSCRIPTER_DATASTORE, factory: factory() },
+        {
+          extensionHandle: "opaque",
+          extensionPoint: FLOWSCRIPTER_DATASTORE,
+          factory: factory(),
+        },
       ]),
     });
     await manager.load();
-    expect(manager.list().map((c) => c.handle)).toEqual(["https://x/p.js", "opaque"]);
+    expect(manager.list().map((c) => c.handle)).toEqual([
+      "https://x/p.js",
+      "opaque",
+    ]);
   });
 
   test("passes the runtime component config over the default config", async () => {
-    const runtime = createRuntime({ config: { components: { store: { size: 9 } } } });
+    const runtime = createRuntime({
+      config: { components: { store: { size: 9 } } },
+    });
     const datastore = factory({ size: 1 });
     await createComponentPluginManager({
       runtime,
@@ -157,17 +184,29 @@ describe("component plugin manager", () => {
 
   test("passes the component a copy of its config", async () => {
     const defaultConfig = { size: 1 };
-    const runtime = createRuntime({ config: { components: { store: { size: 9 } } } });
+    const runtime = createRuntime({
+      config: { components: { store: { size: 9 } } },
+    });
     const store = factory();
     const model = factory(defaultConfig);
     await createComponentPluginManager({
       runtime,
       pluginManager: stubPluginManager([
-        { extensionHandle: "0:store:0", extensionPoint: FLOWSCRIPTER_DATASTORE, factory: store },
-        { extensionHandle: "0:model:0", extensionPoint: FLOWSCRIPTER_DATA_MODEL, factory: model },
+        {
+          extensionHandle: "0:store:0",
+          extensionPoint: FLOWSCRIPTER_DATASTORE,
+          factory: store,
+        },
+        {
+          extensionHandle: "0:model:0",
+          extensionPoint: FLOWSCRIPTER_DATA_MODEL,
+          factory: model,
+        },
       ]),
     }).load();
-    expect(store.create.mock.calls[0]![1]).not.toBe(runtime.getComponentConfig("store"));
+    expect(store.create.mock.calls[0]![1]).not.toBe(
+      runtime.getComponentConfig("store"),
+    );
     expect(model.create.mock.calls[0]![1]).toEqual(defaultConfig);
     expect(model.create.mock.calls[0]![1]).not.toBe(defaultConfig);
   });
@@ -216,7 +255,9 @@ describe("component plugin manager", () => {
           extensionPoint: FLOWSCRIPTER_DATASTORE,
           factory: {
             create: async () => {
-              throw new ComponentConfigError("size must be positive", { field: "size" });
+              throw new ComponentConfigError("size must be positive", {
+                field: "size",
+              });
             },
           },
         },
@@ -256,8 +297,16 @@ describe("component plugin manager", () => {
     expect(manager.list().map((c) => [c.handle, c.status, c.reason])).toEqual([
       ["bad-config", "skipped", "size must be positive"],
       ["throws", "skipped", "boom"],
-      ["not-a-factory", "skipped", "Extension factory did not return a ComponentFactory"],
-      ["missing", "skipped", "Extension factory did not return a ComponentFactory"],
+      [
+        "not-a-factory",
+        "skipped",
+        "Extension factory did not return a ComponentFactory",
+      ],
+      [
+        "missing",
+        "skipped",
+        "Extension factory did not return a ComponentFactory",
+      ],
       ["memory", "skipped", "Component already registered: memory"],
       ["good", "registered", undefined],
     ]);
@@ -302,9 +351,16 @@ describe("component plugin manager", () => {
 
   test("load runs once", async () => {
     const pluginManager = stubPluginManager([
-      { extensionHandle: "0:store:0", extensionPoint: FLOWSCRIPTER_DATASTORE, factory: factory() },
+      {
+        extensionHandle: "0:store:0",
+        extensionPoint: FLOWSCRIPTER_DATASTORE,
+        factory: factory(),
+      },
     ]);
-    const manager = createComponentPluginManager({ runtime: createRuntime(), pluginManager });
+    const manager = createComponentPluginManager({
+      runtime: createRuntime(),
+      pluginManager,
+    });
     const first = manager.load();
     expect(manager.load()).toBe(first);
     await first;
@@ -326,7 +382,10 @@ describe("component plugin manager", () => {
       ]),
     });
     await manager.load();
-    expect(manager.list()[0]).toMatchObject({ status: "skipped", reason: "Runtime is disposed" });
+    expect(manager.list()[0]).toMatchObject({
+      status: "skipped",
+      reason: "Runtime is disposed",
+    });
   });
 
   test("leaves out incompatible plugins and warns once per plugin", async () => {
@@ -362,11 +421,16 @@ describe("component plugin manager", () => {
           factory: undeclared,
         },
       ]),
-      pluginApiCheck: { hostPluginApiVersion: "2.2.2", satisfies: Bun.semver.satisfies },
+      pluginApiCheck: {
+        hostPluginApiVersion: "2.2.2",
+        satisfies: Bun.semver.satisfies,
+      },
     });
     await manager.load();
 
-    expect(manager.list().map(({ handle, status }) => [handle, status])).toEqual([
+    expect(
+      manager.list().map(({ handle, status }) => [handle, status]),
+    ).toEqual([
       ["good", "registered"],
       ["old#datastore", "incompatible"],
       ["bare", "incompatible"],
@@ -375,19 +439,30 @@ describe("component plugin manager", () => {
     expect(manager.list()[1]!.reason).toBe(
       "the plugin needs plugin-api ^1.0.0, the host has 2.2.2",
     );
-    expect(manager.list()[2]!.reason).toBe("the plugin declares no pluginApiVersion");
+    expect(manager.list()[2]!.reason).toBe(
+      "the plugin declares no pluginApiVersion",
+    );
     expect(compatible.create).toHaveBeenCalledTimes(1);
     expect(incompatible.create).not.toHaveBeenCalled();
     expect(undeclared.create).not.toHaveBeenCalled();
-    expect(logger.warn.mock.calls.map((call) => (call as unknown[])[1])).toEqual([
-      { pluginId: "old", reason: "the plugin needs plugin-api ^1.0.0, the host has 2.2.2" },
+    expect(
+      logger.warn.mock.calls.map((call) => (call as unknown[])[1]),
+    ).toEqual([
+      {
+        pluginId: "old",
+        reason: "the plugin needs plugin-api ^1.0.0, the host has 2.2.2",
+      },
       { pluginId: "bare", reason: "the plugin declares no pluginApiVersion" },
     ]);
   });
 
   test("refresh registers plugins added after load, once", async () => {
     const extensions: StubExtension[] = [
-      { extensionHandle: "0:first:0", extensionPoint: FLOWSCRIPTER_DATASTORE, factory: factory() },
+      {
+        extensionHandle: "0:first:0",
+        extensionPoint: FLOWSCRIPTER_DATASTORE,
+        factory: factory(),
+      },
     ];
     const pluginManager = stubPluginManager(extensions);
     const refresh = mock(pluginManager.refresh);
@@ -395,7 +470,10 @@ describe("component plugin manager", () => {
     const manager = createComponentPluginManager({
       runtime,
       pluginManager: { ...pluginManager, refresh },
-      pluginApiCheck: { hostPluginApiVersion: "2.2.2", satisfies: Bun.semver.satisfies },
+      pluginApiCheck: {
+        hostPluginApiVersion: "2.2.2",
+        satisfies: Bun.semver.satisfies,
+      },
     });
     extensions[0]!.pluginData = new Map([[PLUGIN_API_VERSION_KEY, "^2.0.0"]]);
     await manager.load();
@@ -419,15 +497,17 @@ describe("component plugin manager", () => {
     await manager.refresh();
 
     expect(refresh).toHaveBeenCalledTimes(2);
-    expect(manager.list().map(({ handle, status }) => [handle, status])).toEqual([
+    expect(
+      manager.list().map(({ handle, status }) => [handle, status]),
+    ).toEqual([
       ["first", "registered"],
       ["added", "registered"],
       ["too-new", "incompatible"],
     ]);
     expect(added.create).toHaveBeenCalledTimes(1);
-    const handles = (await Array.fromAsync(runtime.context.registry.getAllDatastores())).map(
-      ({ handle }) => handle,
-    );
+    const handles = (
+      await Array.fromAsync(runtime.context.registry.getAllDatastores())
+    ).map(({ handle }) => handle);
     expect(handles).toContain("added");
     expect(handles).not.toContain("too-new");
   });
@@ -444,7 +524,9 @@ describe("component plugin manager", () => {
       ]),
     });
     await manager.refresh();
-    expect(manager.list()).toMatchObject([{ handle: "store", status: "registered" }]);
+    expect(manager.list()).toMatchObject([
+      { handle: "store", status: "registered" },
+    ]);
   });
 
   test("main entry stays free of Bun and Node imports", async () => {

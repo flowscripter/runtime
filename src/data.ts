@@ -5,7 +5,9 @@ export interface MemoryDatastore extends Datastore {
   remove(entry: DataEntry): boolean;
 }
 
-export async function* iterate(entries: Set<DataEntry>): AsyncGenerator<DataEntry> {
+export async function* iterate(
+  entries: Set<DataEntry>,
+): AsyncGenerator<DataEntry> {
   // the snapshot is taken when iteration starts, so mutation during iteration is safe
   const snapshot = Array.from(entries);
   for (const entry of snapshot) {

@@ -50,19 +50,27 @@ export interface NpmComponentPluginManager extends ComponentPluginManager {
 export function createNpmComponentPluginManager(
   options: NpmComponentPluginManagerOptions,
 ): NpmComponentPluginManager {
-  if (typeof options.nodeModulesPath !== "string" || options.nodeModulesPath.length === 0) {
+  if (
+    typeof options.nodeModulesPath !== "string" ||
+    options.nodeModulesPath.length === 0
+  ) {
     throw new TypeError("nodeModulesPath must be a non-empty string");
   }
-  const hostPluginApiVersion = options.hostPluginApiVersion ?? pluginApiPackage.version;
+  const hostPluginApiVersion =
+    options.hostPluginApiVersion ?? pluginApiPackage.version;
   registerSharedModules({
-    "@flowscripter/plugin-api": { version: pluginApiPackage.version, exports: pluginApi },
+    "@flowscripter/plugin-api": {
+      version: pluginApiPackage.version,
+      exports: pluginApi,
+    },
   });
   const local = new NpmPluginRepository({
     nodeModulesPath: options.nodeModulesPath,
     packageJsonNamespace: pluginApi.PACKAGE_JSON_NAMESPACE,
   });
   const pluginManager = new NpmPluginManager(options.remotes ?? [], local);
-  const satisfies = (version: string, range: string) => Bun.semver.satisfies(version, range);
+  const satisfies = (version: string, range: string) =>
+    Bun.semver.satisfies(version, range);
   const manager = createComponentPluginManager({
     runtime: options.runtime,
     pluginManager,
@@ -77,7 +85,9 @@ export function createNpmComponentPluginManager(
         satisfies,
       );
       if (!result.compatible) {
-        throw new Error(`Cannot install ${descriptor.pluginId}: ${result.reason}`);
+        throw new Error(
+          `Cannot install ${descriptor.pluginId}: ${result.reason}`,
+        );
       }
       await pluginManager.install(descriptor, installOptions);
       await manager.refresh();

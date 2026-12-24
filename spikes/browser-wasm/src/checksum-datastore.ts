@@ -1,6 +1,9 @@
-// oxlint-disable-next-line typescript/triple-slash-reference -- ambient .wasm module type
+// eslint-disable-next-line typescript/triple-slash-reference -- ambient .wasm module type
 /// <reference path="./wasm-module.d.ts" />
-import { ComponentConfigError, FLOWSCRIPTER_DATASTORE } from "@flowscripter/plugin-api";
+import {
+  ComponentConfigError,
+  FLOWSCRIPTER_DATASTORE,
+} from "@flowscripter/plugin-api";
 import type {
   ComponentFactory,
   DataEntry,
@@ -31,7 +34,9 @@ export const checksumModel: DataModel = { config: undefined };
 // Under Bun the file loader gives an absolute path and under a bundle a path relative to the
 // bundle, so resolving against import.meta.url gives a file: or http: URL that fetch handles.
 async function loadWasm(): Promise<void> {
-  const bytes = await fetch(new URL(wasmPath, import.meta.url)).then((r) => r.arrayBuffer());
+  const bytes = await fetch(new URL(wasmPath, import.meta.url)).then((r) =>
+    r.arrayBuffer(),
+  );
   await init({ module_or_path: bytes });
 }
 
@@ -45,11 +50,16 @@ function isConfig(value: unknown): value is ChecksumConfig {
   );
 }
 
-export const checksumFactory: ComponentFactory<ChecksumConfig, ChecksumDatastore> = {
+export const checksumFactory: ComponentFactory<
+  ChecksumConfig,
+  ChecksumDatastore
+> = {
   defaultConfig: { seed: {} },
   async create(context, config) {
     if (!isConfig(config)) {
-      throw new ComponentConfigError("seed must map names to strings", { field: "seed" });
+      throw new ComponentConfigError("seed must map names to strings", {
+        field: "seed",
+      });
     }
     await loadWasm();
     const store = new ChecksumStore();
@@ -81,5 +91,7 @@ export const checksumFactory: ComponentFactory<ChecksumConfig, ChecksumDatastore
 
 export const checksumExtension: DatastoreExtensionDescriptor = {
   extensionPoint: FLOWSCRIPTER_DATASTORE,
-  factory: { create: async () => checksumFactory as ComponentFactory<unknown, Datastore> },
+  factory: {
+    create: async () => checksumFactory as ComponentFactory<unknown, Datastore>,
+  },
 };

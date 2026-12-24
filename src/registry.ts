@@ -22,7 +22,11 @@ const KINDS: ReadonlyArray<ComponentKind> = ["datastore", "dataModel"];
 export interface ComponentRegistry {
   readonly registry: Registry;
   readonly datastoreManager: DatastoreManager;
-  register(handle: string, component: FlowscripterComponent, kind: ComponentKind): void;
+  register(
+    handle: string,
+    component: FlowscripterComponent,
+    kind: ComponentKind,
+  ): void;
   /** Removes and returns the component, or undefined if the handle is unknown. */
   unregister(handle: string): FlowscripterComponent | undefined;
   /** Removes and returns all components in reverse registration order. */
@@ -31,18 +35,28 @@ export interface ComponentRegistry {
 
 export function createComponentRegistry(): ComponentRegistry {
   // Map preserves registration order; handles are unique across kinds
-  const components = new Map<string, { kind: ComponentKind; component: FlowscripterComponent }>();
+  const components = new Map<
+    string,
+    { kind: ComponentKind; component: FlowscripterComponent }
+  >();
 
   // The snapshot is taken when iteration starts, so registration during iteration is safe
-  async function* handles(kind: ComponentKind): AsyncGenerator<ComponentHandle> {
-    const snapshot = Array.from(components).filter(([, entry]) => entry.kind === kind);
+  async function* handles(
+    kind: ComponentKind,
+  ): AsyncGenerator<ComponentHandle> {
+    const snapshot = Array.from(components).filter(
+      ([, entry]) => entry.kind === kind,
+    );
     for (const [handle] of snapshot) {
       yield { handle, kind };
     }
   }
 
   // Resolving a handle locally returns the component object itself, with no proxy
-  const lookup = async <T>(kind: ComponentKind, handle: string): Promise<T | undefined> => {
+  const lookup = async <T>(
+    kind: ComponentKind,
+    handle: string,
+  ): Promise<T | undefined> => {
     const entry = components.get(handle);
     return entry?.kind === kind ? (entry.component as T) : undefined;
   };
@@ -79,10 +93,13 @@ export function createComponentRegistry(): ComponentRegistry {
       return entry?.component;
     },
     drain() {
-      const all = Array.from(components, ([handle, entry]): [string, FlowscripterComponent] => [
-        handle,
-        entry.component,
-      ]).reverse();
+      const all = Array.from(
+        components,
+        ([handle, entry]): [string, FlowscripterComponent] => [
+          handle,
+          entry.component,
+        ],
+      ).reverse();
       components.clear();
       return all;
     },

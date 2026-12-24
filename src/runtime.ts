@@ -46,7 +46,11 @@ export interface Runtime {
    * Registers a component under a unique handle. Throws on an empty or duplicate handle, an
    * unknown kind, or after `dispose()`.
    */
-  registerComponent(handle: string, component: FlowscripterComponent, kind: ComponentKind): void;
+  registerComponent(
+    handle: string,
+    component: FlowscripterComponent,
+    kind: ComponentKind,
+  ): void;
   /**
    * Removes a component and calls its optional `dispose()`. Resolves false if the handle is
    * unknown. A throwing `dispose()` is reported via the logger.
@@ -93,7 +97,8 @@ function disposeComponent(
   component: FlowscripterComponent,
   logger: Logger,
 ): Promise<void> | undefined {
-  const report = (cause: unknown) => logger.error("Component dispose threw", { handle }, cause);
+  const report = (cause: unknown) =>
+    logger.error("Component dispose threw", { handle }, cause);
   try {
     const result = component.dispose?.();
     return result ? result.catch(report) : undefined;
@@ -128,16 +133,20 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
 
   const logger: Logger = {
     debug(...args: Parameters<Logger["debug"]>) {
-      if (enabled("debug")) attempt(() => hostLogger!.debug(...withoutTrailingUndefined(args)));
+      if (enabled("debug"))
+        attempt(() => hostLogger!.debug(...withoutTrailingUndefined(args)));
     },
     info(...args: Parameters<Logger["info"]>) {
-      if (enabled("info")) attempt(() => hostLogger!.info(...withoutTrailingUndefined(args)));
+      if (enabled("info"))
+        attempt(() => hostLogger!.info(...withoutTrailingUndefined(args)));
     },
     warn(...args: Parameters<Logger["warn"]>) {
-      if (enabled("warn")) attempt(() => hostLogger!.warn(...withoutTrailingUndefined(args)));
+      if (enabled("warn"))
+        attempt(() => hostLogger!.warn(...withoutTrailingUndefined(args)));
     },
     error(...args: Parameters<Logger["error"]>) {
-      if (enabled("error")) attempt(() => hostLogger!.error(...withoutTrailingUndefined(args)));
+      if (enabled("error"))
+        attempt(() => hostLogger!.error(...withoutTrailingUndefined(args)));
     },
   };
 
@@ -147,7 +156,11 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
     },
   };
 
-  const forward = <E>(name: string, callback: ((event: E) => void) | undefined, event: E) => {
+  const forward = <E>(
+    name: string,
+    callback: ((event: E) => void) | undefined,
+    event: E,
+  ) => {
     if (sinksClosed || !callback) return;
     try {
       callback(event);
@@ -158,7 +171,9 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
 
   const warnUnknown = (unknownKeys: ReadonlyArray<string>) => {
     if (unknownKeys.length > 0) {
-      logger.warn("Ignoring unknown runtime config keys", { keys: [...unknownKeys] });
+      logger.warn("Ignoring unknown runtime config keys", {
+        keys: [...unknownKeys],
+      });
     }
   };
 
@@ -170,7 +185,11 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
       try {
         listener(next, prev);
       } catch (cause) {
-        logger.error("Config change listener threw", { event: "configChange" }, cause);
+        logger.error(
+          "Config change listener threw",
+          { event: "configChange" },
+          cause,
+        );
       }
     }
   };
@@ -181,7 +200,11 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
 
   const components = createComponentRegistry();
   const sessionManager = createSessionManager();
-  components.register(MEMORY_DATASTORE_HANDLE, createMemoryDatastore(), "datastore");
+  components.register(
+    MEMORY_DATASTORE_HANDLE,
+    createMemoryDatastore(),
+    "datastore",
+  );
   const session = options.session ?? createMemorySession();
   sessionManager.adopt(DEFAULT_SESSION_HANDLE, session);
 

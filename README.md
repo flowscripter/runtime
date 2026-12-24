@@ -37,7 +37,11 @@ Load component plugins installed in a `node_modules` folder (Bun only):
 ```typescript
 import { createNpmComponentPluginManager } from "@flowscripter/runtime/npm";
 
-const components = createNpmComponentPluginManager({ runtime, nodeModulesPath, remotes });
+const components = createNpmComponentPluginManager({
+  runtime,
+  nodeModulesPath,
+  remotes,
+});
 await components.load();
 components.list(); // handle, kind, componentName, componentVersion, pluginData, status
 
@@ -64,11 +68,17 @@ Test:
 
 Format:
 
-`bunx oxfmt`
+`bun fmt`
 
-Lint:
+Format check:
 
-`bunx oxlint index.ts src/ tests/`
+`bun fmt --check`
+
+Lint (warnings fail the check):
+
+`bun lint --max-warnings=0 index.ts src/ tests/`
+
+Formatting and linting use Bun's built-in `bun fmt` and `bun lint` with their default style and rules. Lint warnings fail the check, as they do in CI.
 
 Generate HTML API Documentation:
 

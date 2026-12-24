@@ -14,7 +14,10 @@ import type { Channel, Handler } from "./channel.ts";
  * Reduces a log cause to a structured-cloneable form on the plugin side: an `Error` becomes its
  * `name`, `message`, `stack` and reduced `cause`, and a cycle in the cause chain ends it.
  */
-export function reduceCause(cause: unknown, seen = new Set<unknown>()): unknown {
+export function reduceCause(
+  cause: unknown,
+  seen = new Set<unknown>(),
+): unknown {
   if (cause instanceof Error) {
     if (seen.has(cause)) return undefined;
     seen.add(cause);
@@ -38,29 +41,54 @@ export function remoteDatastore(
   return {
     config,
     getAllDataEntries: () =>
-      channel.iterate(target, handle, "getAllDataEntries", []) as AsyncIterable<DataEntry>,
+      channel.iterate(
+        target,
+        handle,
+        "getAllDataEntries",
+        [],
+      ) as AsyncIterable<DataEntry>,
     dispose: async () => {
       await channel.call(target, handle, "dispose", []);
     },
   };
 }
 
-function remoteSession(channel: Channel, handle: string | undefined, graph: unknown): Session {
+function remoteSession(
+  channel: Channel,
+  handle: string | undefined,
+  graph: unknown,
+): Session {
   return {
     ...(graph === undefined ? {} : { graph: graph as Session["graph"] }),
     getAllDataEntries: () =>
-      channel.iterate("session", handle, "getAllDataEntries", []) as AsyncIterable<DataEntry>,
+      channel.iterate(
+        "session",
+        handle,
+        "getAllDataEntries",
+        [],
+      ) as AsyncIterable<DataEntry>,
   };
 }
 
 /** The RuntimeContext a plugin sees inside the Worker, built from messages to the host. */
 export function remoteContext(channel: Channel): RuntimeContext {
   const list = (target: string, method: string) =>
-    channel.iterate(target, undefined, method, []) as AsyncIterable<ComponentHandle>;
+    channel.iterate(
+      target,
+      undefined,
+      method,
+      [],
+    ) as AsyncIterable<ComponentHandle>;
   const find = (target: string, method: string, handle: string) =>
-    channel.call(target, undefined, method, [handle]) as Promise<{ config: unknown } | undefined>;
+    channel.call(target, undefined, method, [handle]) as Promise<
+      { config: unknown } | undefined
+    >;
   const getDatastore = async (target: string, handle: string) => {
-    const found = await find(target, target === "registry" ? "getDatastore" : "get", handle);
+    const found = await find(
+      target,
+      target === "registry" ? "getDatastore" : "get",
+      handle,
+    );
     return found && remoteDatastore(channel, "datastore", handle, found.config);
   };
 
@@ -70,17 +98,22 @@ export function remoteContext(channel: Channel): RuntimeContext {
         typeof message === "function" ? message() : message,
         fields,
       ]),
-    info: (message, fields) => channel.send("logger", "info", [message, fields]),
-    warn: (message, fields) => channel.send("logger", "warn", [message, fields]),
+    info: (message, fields) =>
+      channel.send("logger", "info", [message, fields]),
+    warn: (message, fields) =>
+      channel.send("logger", "warn", [message, fields]),
     error: (message, fields, cause) =>
       channel.send("logger", "error", [message, fields, reduceCause(cause)]),
   };
-  const output: Output = { write: (value) => channel.send("output", "write", [value]) };
+  const output: Output = {
+    write: (value) => channel.send("output", "write", [value]),
+  };
 
   return {
     logger,
     output,
-    reportProgress: (event) => channel.send("context", "reportProgress", [event]),
+    reportProgress: (event) =>
+      channel.send("context", "reportProgress", [event]),
     reportMetric: (event) => channel.send("context", "reportMetric", [event]),
     registry: {
       getAllDatastores: () => list("registry", "getAllDatastores"),
@@ -98,9 +131,9 @@ export function remoteContext(channel: Channel): RuntimeContext {
     sessionManager: {
       getAll: () => list("sessionManager", "getAll"),
       get: async (handle) => {
-        const found = (await channel.call("sessionManager", undefined, "get", [handle])) as
-          | { graph: unknown }
-          | undefined;
+        const found = (await channel.call("sessionManager", undefined, "get", [
+          handle,
+        ])) as { graph: unknown } | undefined;
         return found && remoteSession(channel, handle, found.graph);
       },
     },
@@ -115,7 +148,9 @@ export function serveContext(context: RuntimeContext): Handler {
   const describe = (component: { config: unknown } | undefined) =>
     component && { config: structuredClone(component.config) };
   const call = (object: object, method: string, args: unknown[]) =>
-    (object as Record<string, (...args: unknown[]) => unknown>)[method]!(...args);
+    (object as Record<string, (...args: unknown[]) => unknown>)[method]!(
+      ...args,
+    );
 
   return async (target, handle, method, args) => {
     switch (target) {
@@ -130,7 +165,8 @@ export function serveContext(context: RuntimeContext): Handler {
         }
         return call(registry, method, args);
       case "datastoreManager":
-        if (method === "get") return describe(await datastoreManager.get(args[0] as string));
+        if (method === "get")
+          return describe(await datastoreManager.get(args[0] as string));
         return call(datastoreManager, method, args);
       case "sessionManager": {
         if (method !== "get") return call(sessionManager, method, args);
@@ -141,7 +177,9 @@ export function serveContext(context: RuntimeContext): Handler {
         return call((await registry.getDatastore(handle!))!, method, args);
       case "session":
         return call(
-          handle === undefined ? context.session : (await sessionManager.get(handle))!,
+          handle === undefined
+            ? context.session
+            : (await sessionManager.get(handle))!,
           method,
           args,
         );

@@ -3,7 +3,10 @@
 
 export interface Port {
   postMessage(message: unknown): void;
-  addEventListener(type: "message", listener: (event: MessageEvent) => void): void;
+  addEventListener(
+    type: "message",
+    listener: (event: MessageEvent) => void,
+  ): void;
 }
 
 /** Answers a call from the other side; an AsyncIterable result is streamed back one item per `next`. */
@@ -32,19 +35,31 @@ export interface Channel {
 }
 
 type Message =
-  | { type: "call"; id: number; target: string; handle?: string; method: string; args: unknown[] }
+  | {
+      type: "call";
+      id: number;
+      target: string;
+      handle?: string;
+      method: string;
+      args: unknown[];
+    }
   | { type: "next"; id: number; iterator: number }
   | { type: "send"; target: string; method: string; args: unknown[] }
   | { type: "reply"; id: number; value?: unknown; error?: string };
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
-  return typeof value === "object" && value !== null && Symbol.asyncIterator in value;
+  return (
+    typeof value === "object" && value !== null && Symbol.asyncIterator in value
+  );
 }
 
 export function connect(port: Port, handler: Handler): Channel {
   let nextId = 0;
   let nextIterator = 0;
-  const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>();
+  const pending = new Map<
+    number,
+    { resolve(value: unknown): void; reject(error: Error): void }
+  >();
   const iterators = new Map<number, AsyncIterator<unknown>>();
 
   const post = (message: Message) => port.postMessage(message);
@@ -64,7 +79,11 @@ export function connect(port: Port, handler: Handler): Channel {
     try {
       post({ type: "reply", id, value: await produce() });
     } catch (cause) {
-      post({ type: "reply", id, error: cause instanceof Error ? cause.message : String(cause) });
+      post({
+        type: "reply",
+        id,
+        error: cause instanceof Error ? cause.message : String(cause),
+      });
     }
   };
 
@@ -73,7 +92,12 @@ export function connect(port: Port, handler: Handler): Channel {
     switch (message.type) {
       case "call":
         void answer(message.id, async () => {
-          const value = await handler(message.target, message.handle, message.method, message.args);
+          const value = await handler(
+            message.target,
+            message.handle,
+            message.method,
+            message.args,
+          );
           if (!isAsyncIterable(value)) return { value };
           const iterator = nextIterator++;
           iterators.set(iterator, value[Symbol.asyncIterator]());
@@ -102,17 +126,32 @@ export function connect(port: Port, handler: Handler): Channel {
 
   return {
     async call(target, handle, method, args) {
-      const reply = (await request({ type: "call", target, handle, method, args })) as {
+      const reply = (await request({
+        type: "call",
+        target,
+        handle,
+        method,
+        args,
+      })) as {
         value: unknown;
       };
       return reply.value;
     },
     async *iterate(target, handle, method, args) {
-      const { iterator } = (await request({ type: "call", target, handle, method, args })) as {
+      const { iterator } = (await request({
+        type: "call",
+        target,
+        handle,
+        method,
+        args,
+      })) as {
         iterator: number;
       };
       while (true) {
-        const result = (await request({ type: "next", iterator })) as IteratorResult<unknown>;
+        const result = (await request({
+          type: "next",
+          iterator,
+        })) as IteratorResult<unknown>;
         if (result.done) return;
         yield result.value;
       }

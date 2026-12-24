@@ -11,17 +11,18 @@ let component: Datastore | undefined;
 
 const channel = connect(self, async (target, _handle, method, args) => {
   if (target === "plugin" && method === "create") {
-    const factory = (await plugin.extensionDescriptors[0]!.factory.create()) as ComponentFactory<
-      unknown,
-      Datastore
-    >;
+    const factory =
+      (await plugin.extensionDescriptors[0]!.factory.create()) as ComponentFactory<
+        unknown,
+        Datastore
+      >;
     component = await factory.create(context, args[0] ?? factory.defaultConfig);
     return { config: component.config };
   }
   if (target === "component" && component) {
-    return (component as unknown as Record<string, (...args: unknown[]) => unknown>)[method]!(
-      ...args,
-    );
+    return (
+      component as unknown as Record<string, (...args: unknown[]) => unknown>
+    )[method]!(...args);
   }
   throw new Error(`Unknown call: ${target}.${method}`);
 });

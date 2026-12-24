@@ -20,19 +20,35 @@ const EXPECTED: Record<string, string> = {
 
 export async function runScenario(): Promise<ScenarioResult> {
   const logs: string[] = [];
-  const log = (level: string) => (message: string) => logs.push(`${level}: ${message}`);
+  const log = (level: string) => (message: string) =>
+    logs.push(`${level}: ${message}`);
   const runtime = createRuntime({
     config: {
       logLevel: "debug",
       components: { checksums: { seed: { check: "123456789", empty: "" } } },
     },
-    logger: { debug: log("debug"), info: log("info"), warn: log("warn"), error: log("error") },
+    logger: {
+      debug: log("debug"),
+      info: log("info"),
+      warn: log("warn"),
+      error: log("error"),
+    },
   });
-  const result: ScenarioResult = { ok: false, datastores: [], entries: [], freed: false, logs };
+  const result: ScenarioResult = {
+    ok: false,
+    datastores: [],
+    entries: [],
+    freed: false,
+    logs,
+  };
   try {
     const factory = await checksumExtension.factory.create();
-    const config = runtime.getComponentConfig("checksums") ?? factory.defaultConfig;
-    const datastore = (await factory.create(runtime.context, config)) as ChecksumDatastore;
+    const config =
+      runtime.getComponentConfig("checksums") ?? factory.defaultConfig;
+    const datastore = (await factory.create(
+      runtime.context,
+      config,
+    )) as ChecksumDatastore;
     runtime.registerComponent("checksums", datastore, "datastore");
     datastore.add("added", new TextEncoder().encode("hello world"));
 
@@ -40,9 +56,14 @@ export async function runScenario(): Promise<ScenarioResult> {
     result.datastores = (await Array.fromAsync(datastoreManager.getAll())).map(
       ({ handle }) => handle,
     );
-    for await (const entry of (await datastoreManager.get("checksums"))!.getAllDataEntries()) {
+    for await (const entry of (await datastoreManager.get(
+      "checksums",
+    ))!.getAllDataEntries()) {
       const { name, crc32 } = entry as ChecksumEntry;
-      result.entries.push({ name, crc32: (crc32 >>> 0).toString(16).padStart(8, "0") });
+      result.entries.push({
+        name,
+        crc32: (crc32 >>> 0).toString(16).padStart(8, "0"),
+      });
     }
     runtime.logger.info(`entries: ${result.entries.length}`);
     await runtime.dispose();
@@ -57,7 +78,10 @@ export async function runScenario(): Promise<ScenarioResult> {
       result.entries.length === Object.keys(EXPECTED).length &&
       result.entries.every((e) => EXPECTED[e.name] === e.crc32);
   } catch (error) {
-    result.error = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    result.error =
+      error instanceof Error
+        ? `${error.name}: ${error.message}`
+        : String(error);
   }
   return result;
 }
