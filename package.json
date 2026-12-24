@@ -44,7 +44,7 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@flowscripter/dynamic-plugin-framework": "^2.4.0"
+    "@flowscripter/dynamic-plugin-framework": "^2.7.0"
   },
   "devDependencies": {
     "@flowscripter/plugin-api": "^3.0.0",
