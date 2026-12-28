@@ -5,10 +5,10 @@
     "": {
       "name": "@flowscripter/runtime",
       "dependencies": {
-        "@flowscripter/dynamic-plugin-framework": "^2.7.0",
+        "@flowscripter/dynamic-plugin-framework": "^2.8.0",
       },
       "devDependencies": {
-        "@flowscripter/plugin-api": "^3.0.0",
+        "@flowscripter/plugin-api": "^3.0.1",
         "@types/bun": "^1.5.0",
       },
       "peerDependencies": {
@@ -20,9 +20,9 @@
   "packages": {
     "@flowscripter/dynamic-cli-framework-api": ["@flowscripter/dynamic-cli-framework-api@5.4.1", "", { "peerDependencies": { "highlight.js": "^11.12.0", "prettier": "^3.10.3", "typescript": "^7.1.2" }, "optionalPeers": ["highlight.js", "prettier"] }, "sha512-aJykyFIjtGKAwcFLiiKEqynmNnRV3fbXo6ff8zD2WEw6cCVea+fdpWWSnsI5DNU5ZbwPrqC8ImM6W5VQ8Bh4dQ=="],
 
-    "@flowscripter/dynamic-plugin-framework": ["@flowscripter/dynamic-plugin-framework@2.7.0", "", { "dependencies": { "@sigstore/bundle": "^5.0.1", "@sigstore/core": "^4.0.2", "@sigstore/protobuf-specs": "^0.5.2", "@sigstore/verify": "^4.1.5", "semver": "^7.8.6" }, "peerDependencies": { "typescript": "^7.1.2" } }, "sha512-7qkH2CahY2kU5+7erwpz+YESckpaShhIi14zON08thvhqOympbe6epZ7iB5cQmUeeIK0TZkTrj5SgPLN4tbQcw=="],
+    "@flowscripter/dynamic-plugin-framework": ["@flowscripter/dynamic-plugin-framework@2.8.0", "", { "dependencies": { "@sigstore/bundle": "^5.0.1", "@sigstore/core": "^4.0.2", "@sigstore/protobuf-specs": "^0.5.2", "@sigstore/verify": "^4.1.5", "semver": "^7.8.6" }, "peerDependencies": { "typescript": "^7.1.2" } }, "sha512-uwhsY4PpuOT+WgBdOPyvEB7/Jg30sn3hG2VWRvCwMtl6TsjtWHI+GnkJD2Rc4oaDZqdalGEOnaxQmoqZ7XiSKw=="],
 
-    "@flowscripter/plugin-api": ["@flowscripter/plugin-api@3.0.0", "", { "dependencies": { "@flowscripter/dynamic-cli-framework-api": "^5.3.0", "@flowscripter/dynamic-plugin-framework": "^2.4.0" }, "peerDependencies": { "typescript": "^7.1.2" } }, "sha512-E9GHJgBUQMG41fw8pKv3hoBBTxicQMaqflE2kYbUnsapFouNsPtW/DK6uSCbC41kTK8q+X4NGDjxrsBKCcTSfQ=="],
+    "@flowscripter/plugin-api": ["@flowscripter/plugin-api@3.0.1", "", { "dependencies": { "@flowscripter/dynamic-cli-framework-api": "^5.4.1", "@flowscripter/dynamic-plugin-framework": "^2.7.0" }, "peerDependencies": { "typescript": "^7.1.2" } }, "sha512-/MwXVF90Gf5AWgad1o3CEHRBgj1wwN9+COpuUd9MniFTfjPExYC9gmI/w7CE1vQsUnFz8FbXfGH0QDJtqzIXXA=="],
 
     "@sigstore/bundle": ["@sigstore/bundle@5.0.1", "", { "dependencies": { "@sigstore/protobuf-specs": "^0.5.2" } }, "sha512-7q8DOObFzN+/eQrvL2O0cylDp95ssgBCAomQxSYfGAMO9+q4xceRbg0L3L0G2/8NyideoYCs7HuVxWKCdn/maQ=="],
 
