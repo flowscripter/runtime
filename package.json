@@ -1,6 +1,6 @@
 {
   "name": "@flowscripter/runtime",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Flowscripter runtime library",
   "keywords": [
     "bun",
