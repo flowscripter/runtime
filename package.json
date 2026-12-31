@@ -47,7 +47,7 @@
     "@flowscripter/dynamic-plugin-framework": "^2.8.0"
   },
   "devDependencies": {
-    "@flowscripter/plugin-api": "^3.0.1",
+    "@flowscripter/plugin-api": "^3.0.2",
     "@types/bun": "^1.5.0"
   },
   "peerDependencies": {
